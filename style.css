@@ -122,10 +122,25 @@
   }
 
   html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) {
+    /* Keep theme tokens local to settings. Chat colors and wallpaper sampling
+       must not depend on the theme's panel tint. */
+    --SmartThemeBlurTintColor:var(--moon-native-surface) !important;
+    --SmartThemeChatTintColor:var(--moon-native-surface) !important;
+    --SmartThemeBorderColor:var(--moon-ui-border-color) !important;
+    --color-bg-main:var(--moon-native-surface) !important;
+    --color-bg-white:var(--moon-native-surface) !important;
+    --color-bg-soft:var(--moon-native-surface) !important;
+    --color-bg-muted:var(--moon-ui-control-color) !important;
+    --color-bg-input:var(--moon-ui-control-color) !important;
+    --color-bg-hover:var(--moon-ui-hover-color) !important;
+    --color-border-main:var(--moon-ui-border-color) !important;
+    --color-border-light:var(--moon-ui-border-color) !important;
     background-color: var(--moon-native-surface) !important;
     background-image: linear-gradient(var(--moon-native-wash),var(--moon-native-wash)),var(--moon-paper-image,none) !important;
     background-position: center !important;
     background-size: cover !important;
+    background-repeat:no-repeat !important;
+    background-attachment:scroll !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -137,12 +152,27 @@
   html.pm-strong.moon-wallpaper-sync-on #top-settings-holder > .drawer > .drawer-content.openDrawer {
     opacity: 1 !important;
   }
-  html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(.inline-drawer,.inline-drawer-content,.range-block,.range-block-range,.range-block-counter,.range-block-range-and-counter),
+  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)
+    :is(.inline-drawer,.inline-drawer-content,.range-block,.range-block-title,.range-block-range,.range-block-counter,.range-block-range-and-counter,
+    .popup-content,.popup-body,.popup-controls,.ui-dialog-content,.modal-body,.modal-header,.modal-footer,
+    .completion_prompt_manager_header,.completion_prompt_manager_footer,.completion_prompt_manager_popup_entry_form,
+    .completion_prompt_manager_popup_entry_form_control,.completion_prompt_manager_popup_entry_form_footer,
+    #bg-header-fixed,#bg_tabs,.bg_tabs_list,.bg_tab_panel,#bg_global_tab,#bg_chat_tab,#bg_menu_content,#bg_custom_content,#bg_folder_grid,.bg_folder_breadcrumb),
+  html.pm-strong.moon-wallpaper-sync-on .drawer-content > :is(.flex-container,.flex-container-column,.scrollableInner,fieldset):not(.drawer-content),
+  html.pm-strong.moon-wallpaper-sync-on :is(#user-settings-block-content,#extensions_settings,#extensions_settings2) > :is(div,section,fieldset):not(.drawer-content),
   html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(#extensions_settings,#extensions_settings2,#user-settings-block-content,#advanced-formatting-controls):not(.drawer-content),
-  html.pm-strong.moon-wallpaper-sync-on #user-settings-block-content > :is(div,fieldset):not(.drawer-content) {
+  html.pm-strong.moon-wallpaper-sync-on #user-settings-block-content :is(.flex-container,.flex-container-column,fieldset,.ui-widget-content):not(.menu_button,.drawer-content) {
     background: transparent !important;
     box-shadow: none !important;
+    backdrop-filter:none !important;
+    -webkit-backdrop-filter:none !important;
     border-color: var(--moon-ui-border-color) !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on.moon-body-color-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)
+    :is(.popup-content,.popup-body,.modal-body,.ui-dialog-content,.inline-drawer-content,.inline-drawer-header b,.inline-drawer-header span,.checkbox_label,.range-block,fieldset,legend,h1,h6) {
+    color:var(--moon-native-ink) !important;
+    -webkit-text-fill-color:currentColor !important;
+    text-shadow:none !important;
   }
   html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(.inline-drawer-header,.ui-accordion-header) {
     background: color-mix(in srgb,var(--moon-native-surface) 46%,transparent) !important;
@@ -152,11 +182,30 @@
   html.pm-strong.moon-wallpaper-sync-on .drawer-content .inline-drawer-header:hover {
     background: color-mix(in srgb,var(--moon-native-surface) 76%,transparent) !important;
   }
-  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) :is(.text_pole,select,textarea,input[type=text],input[type=number],.menu_button:not(.redWarningBG):not(.active)) {
+  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) :is(.text_pole,select,textarea,input[type=text],input[type=search],input[type=number],.menu_button:not(.redWarningBG):not(.active)) {
     background-color: color-mix(in srgb,var(--moon-native-surface) 85%,transparent) !important;
     background-image: none !important;
     border-color: var(--moon-ui-border-color) !important;
     box-shadow:none !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on.moon-body-color-on :is(.select2-dropdown,.select2-results,.select2-search--dropdown,.dropdown-menu,.ui-menu,.context-menu),
+  html.pm-strong.moon-wallpaper-sync-on.moon-body-color-on :is(.select2-dropdown,.dropdown-menu,.ui-menu,.context-menu) :is(.select2-results__option,.ui-menu-item,.dropdown-item,.select2-search__field) {
+    background:var(--moon-ui-menu-color) !important;
+    border-color:var(--moon-ui-border-color) !important;
+    color:var(--moon-menu-ink) !important;
+    -webkit-text-fill-color:currentColor !important;
+    text-shadow:none !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on.moon-body-color-on :is(.select2-dropdown,.dropdown-menu,.ui-menu,.context-menu)
+    :is(.select2-results__option--highlighted,[aria-selected=true],.ui-menu-item:hover,.dropdown-item:hover) {
+    background:var(--moon-ui-hover-color) !important;
+  }
+  @media (pointer:coarse), (max-width:767px) {
+    html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)
+      :is(.inline-drawer-header,.inline-drawer-content,.menu_button,.text_pole,textarea,select,.completion_prompt_manager_prompt) {
+      -webkit-backdrop-filter:none !important;
+      backdrop-filter:none !important;
+    }
   }
   html.pm-strong.moon-wallpaper-sync-on :is(#form_sheld #send_form,#extensionsMenu,#options .options-content,#optionsPopout) {
     background-image: none !important;

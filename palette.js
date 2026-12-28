@@ -1,5 +1,5 @@
-import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.2';
-import { canMix, layered, priorityCSS } from './compat.js?v=1.1.2';
+import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.3';
+import { canMix, layered, priorityCSS } from './compat.js?v=1.1.3';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -117,7 +117,8 @@ export function createPalette(flags, change) {
   let host = null, doc = null, dialog = null, shadow = null;
   let watcher = null, timer = null, blurTimer = null, generation = 0;
   let watchedNodes = [], visibleLayer = null, chatMessage = null;
-  let retryTimer = null, sampleFailures = 0, lastWallpaper = '';
+  let lastWallpaper = '', lastWidth = 0;
+  const mobile = window.matchMedia('(pointer: coarse), (max-width: 767px)');
   let enabled = false, disposed = false, source = '';
   let savedEnabled = true;
   let prefs = { ...DEFAULTS }, sampled = [208, 209, 202], canSample = false;
@@ -325,8 +326,9 @@ export function createPalette(flags, change) {
   const toHex = rgb => '#' + rgb.map(c => Math.round(c).toString(16).padStart(2, '0')).join('').toUpperCase();
   const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 
-  function readScene(image) {
+  function sceneGeometry(url = source) {
     const bg = wallpaperElement();
+    if (!bg) return null;
     const area = bg.getBoundingClientRect();
     const style = host.getComputedStyle(bg);
     const viewW = area.width || host.innerWidth, viewH = area.height || host.innerHeight;
@@ -335,7 +337,14 @@ export function createPalette(flags, change) {
     const y = chat?.height ? clamp(chat.top - area.top, 0, viewH - 1) : 0;
     const w = Math.max(1, Math.min(chat?.width || viewW, viewW - x));
     const h = Math.max(1, Math.min(chat?.height || viewH, viewH - y));
-    const cacheKey = [source, viewW, viewH, x,y,w,h,style.backgroundSize,style.backgroundPosition].join('|');
+    const cacheKey = [url, viewW, viewH, x,y,w,h,style.backgroundSize,style.backgroundPosition].join('|');
+    const island = doc.getElementById('moon-island-trigger')?.getBoundingClientRect();
+    const islandX = (island?.width ? island.left + island.width/2 : host.innerWidth/2) - area.left;
+    const islandY = (island?.height ? island.top + island.height/2 : 20) - area.top;
+    return {cacheKey,viewW,viewH,x,y,w,h,style,islandX,islandY};
+  }
+  function readScene(image, geometry = sceneGeometry()) {
+    const {cacheKey,viewW,viewH,x,y,w,h,style,islandX,islandY} = geometry;
     if (sceneCache.has(cacheKey)) return sceneCache.get(cacheKey);
     const iw = image.naturalWidth, ih = image.naturalHeight;
     const length = (token, base) => token?.endsWith('%') ? parseFloat(token)*base/100 :
@@ -352,23 +361,31 @@ export function createPalette(flags, change) {
     }
     const dx = length(style.backgroundPositionX, viewW-dw) || 0;
     const dy = length(style.backgroundPositionY, viewH-dh) || 0;
-    function render(width, height, regionTop, regionHeight) {
-      const canvas = doc.createElement('canvas');
-      canvas.width = width; canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = cssRGB(themeFallback());
-      ctx.fillRect(0,0,width,height);
-      ctx.scale(width/w,height/regionHeight);
-      ctx.drawImage(image, dx-x, dy-regionTop, dw, dh);
-      return canvas;
-    }
-    const canvas = render(40,48,y,h);
-    const pixels = canvas.getContext('2d').getImageData(0,0,40,48).data;
-    const groups = new Map(), values = [], sums = [0,0,0];
+    // One small readback for the chat and its heading, even on high-DPI screens.
+    const width = mobile.matches ? 24 : 40, height = mobile.matches ? 32 : 48;
+    const canvas = doc.createElement('canvas');
+    canvas.width = width; canvas.height = height+1;
+    const ctx = canvas.getContext('2d', {willReadFrequently:true});
+    ctx.fillStyle = cssRGB(themeFallback());
+    ctx.fillRect(0,0,width,height+1);
+    ctx.scale(width/w,height/h);
+    ctx.drawImage(image, dx-x, dy-y, dw, dh);
+    // Sample the area behind the island independently from the chat crop.
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillRect(0,height,width,1);
+    const sx = (islandX-dx-80)*iw/dw, sy = (islandY-dy-10)*ih/dh;
+    ctx.drawImage(image,sx,sy,160*iw/dw,20*ih/dh,0,height,width,1);
+    const pixels = ctx.getImageData(0,0,width,height+1).data;
+    if (!pixels[3]) throw Error('无法读取壁纸像素');
+    const headerEnd = Math.max(1,Math.round(height*Math.min(1,180/h)))*width*4;
+    const groups = new Map(), values = [], header = [], top = [], sums = [0,0,0];
     for (let i=0; i<pixels.length; i+=4) {
       const rgb = [pixels[i],pixels[i+1],pixels[i+2]];
-      values.push({rgb, light:luminance(rgb)});
-      const key = rgb.map(n=>n>>5).join(',');
+      const sample = {rgb, light:luminance(rgb)};
+      if (i >= width*height*4) { top.push(sample); continue; }
+      values.push(sample);
+      if (i < headerEnd) header.push(sample);
+      const key = (rgb[0]>>5)*64 + (rgb[1]>>5)*8 + (rgb[2]>>5);
       const bucket = groups.get(key) || {sum:[0,0,0], n:0};
       rgb.forEach((v,j)=>{ bucket.sum[j]+=v; sums[j]+=v; });
       bucket.n++;
@@ -384,12 +401,10 @@ export function createPalette(flags, change) {
     const eligible = buckets.filter(b=>b.n >= Math.max(3, buckets[0].n*.018));
     const accent = eligible.sort((a,b)=>accentScore(b)-accentScore(a))[0]?.rgb || main;
     values.sort((a,b)=>a.light-b.light);
-    const headerPixels = render(32, 12, y, Math.min(h, 180)).getContext('2d').getImageData(0, 0, 32, 12).data;
-    const headerTones = [];
-    for (let i = 0; i < headerPixels.length; i += 4) headerTones.push(Array.from(headerPixels.slice(i, i + 3)));
-    headerTones.sort((a,b) => luminance(a) - luminance(b));
+    header.sort((a,b)=>a.light-b.light);
+    top.sort((a,b)=>a.light-b.light);
     const result = {mean:sums.map(s=>s/values.length),main,accent,
-      headerTone: headerTones[Math.floor(headerTones.length / 2)],
+      headerTone: header[Math.floor(header.length / 2)].rgb, topTone:top[Math.floor(top.length/2)].rgb,
       tones:[.10,.30,.50,.70,.90].map(p=>values[Math.floor(values.length*p)].rgb),
       // Keep crop coordinates only. Do not retain six full-resolution Image objects.
       crop: {x,y,w,h,dx,dy,dw,dh}};
@@ -456,7 +471,7 @@ export function createPalette(flags, change) {
     // 聊天气泡和聊天区的半透明底色也会改变屏幕上的实际明暗。
     const layers = [];
     const chat = doc.getElementById('chat');
-    let node = chat?.querySelector('.mes:last-of-type .mes_text') || chat?.querySelector('.mes_text') || chat;
+    let node = chat?.lastElementChild?.querySelector('.mes_text') || chat?.querySelector('.mes_text') || chat;
     for (;node && node !== doc.body;node=node.parentElement) {
       const rgba = backgroundRGBA(node);
       if (rgba?.length >= 3 && (rgba[3] ?? 1)>0) layers.unshift(rgba);
@@ -859,7 +874,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     return {base,ink,minimum};
   }
 
-  function updateBookColors() {
+  function bookBackground() {
     let bg = scene?.headerTone || sampled;
     if (prefs.mode === 'dark') bg = bg.map(value => value * .46);
     const chat = doc.getElementById('chat');
@@ -870,6 +885,9 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     }
     for (const layer of layers) bg = mix(bg, layer, layer[3] ?? 1);
     if (prefs.readingPaper && readingWashRGB) bg = mix(bg, readingWashRGB, prefs.paperOpacity / 100);
+    return bg;
+  }
+  function updateBookColors(bg) {
     const ink = readableInk(bg);
     const style = doc.documentElement.style;
     for (const [role, amount, ratio] of [['title',0,4.5],['note',.16,4.5],['meta',.22,4.5],['rule',.46,3]]) {
@@ -948,16 +966,20 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     html.classList.toggle('moon-typo-custom-on', hasTypoCustom);
 
   }
-  function applyExtraAppearance() {
+  function applyExtraAppearance(includePalette = false) {
     if (!doc) return;
     const html = doc.documentElement;
-    makeInks();
     const tint=enabled && prefs.colorsOn;
+    // Read all theme surfaces before mutating inherited styles. Interleaved reads
+    // and writes force a full style recalculation for every message in the chat.
+    if (enabled) makeInks();
+    const book = tint && bookBackground();
+    if (includePalette) applyPalette();
     html.classList.toggle('moon-body-color-on',tint);
     if (tint) {
       makeEffectStyle();
       const bodyColor=getEffectiveColor('bodyColor');
-      html.style.setProperty('--moon-body-text-color',bodyColor);
+      html.style.setProperty('--moon-body-text-color',bodyColor,flags.strong ? 'important' : '');
     } else html.style.removeProperty('--moon-body-text-color');
     typography.setItalic(tint ? getEffectiveColor('italicColor') || 'var(--SmartThemeEmColor, inherit)' : '');
     html.classList.toggle('moon-reading-paper', enabled && prefs.readingPaper);
@@ -973,7 +995,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       return;
     }
     makeEffectStyle();
-    if (tint) updateBookColors();
+    if (tint) updateBookColors(book);
     html.style.setProperty('--moon-scene-blur', `${prefs.sceneBlur}px`);
     html.classList.toggle('moon-scene-blur-on', prefs.sceneBlur > 0);
     html.classList.toggle('moon-dark-paper-on', prefs.mode === 'dark');
@@ -995,7 +1017,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       ['boldColor', 'moon-bold-color-on', '--moon-bold-text-color']
     ]) {
       const effective = getEffectiveColor(key);
-      if (effective) html.style.setProperty(variable, effective);
+      if (effective) html.style.setProperty(variable, effective,flags.strong ? 'important' : '');
       else html.style.removeProperty(variable);
       html.classList.toggle(className, !!effective);
     }
@@ -1041,7 +1063,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     let control, menu, hover, selected, border;
     const preset = PRESET_THEMES[prefs.mode];
 
-    if (prefs.mode === 'dark') {
+    const autoDark = prefs.mode === 'auto' && luminance(scene?.tones[2] || sampled) < .18;
+    if (prefs.mode === 'dark' || autoDark) {
       // 深夜墨纸模式：保留壁纸色相，压入深墨色区间
       const tinted = mix([32, 36, 34], sampled, (prefs.match / 100) * 0.38);
       control = mix(tinted, [28, 32, 30], 0.45);
@@ -1074,7 +1097,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
 
     applyPanelPalette();
     const style = doc.documentElement.style;
-    const base = prefs.mode === 'dark' || preset ? menu : sampled;
+    const base = prefs.mode === 'dark' || preset || autoDark ? menu : sampled;
     const pale = luminance(readableInk(base)) < .2;
     const surface = mix(base, pale ? [248,247,243] : [18,22,21], .55);
     const ink = uiInk(surface);
@@ -1086,8 +1109,12 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       contrast(luminance(muted), luminance(mix(tone, surface, wash))) < 4.5)) wash += .04;
     style.setProperty('--moon-native-wash', 'rgb(' + surface.join(' ') + ' / ' + wash + ')');
     const backdrop = prefs.mode === 'dark' ? sampled.map(v => v * .46) : sampled;
-    const rootStyle = host.getComputedStyle(doc.documentElement);
-    const topOpacity = parseFloat(rootStyle.getPropertyValue('--moon-top-opacity'));
+    const top = scene?.topTone || sampled;
+    const topTone = prefs.mode === 'dark' ? top.map(v=>Math.round(v*.46)) : top;
+    const topTint = mix(topTone, luminance(topTone) < .18 ? [12,16,18] : [248,246,239], .38);
+    const topInk = readableInk(mix(topTone,topTint,.36));
+    style.setProperty('--moon-bar-wash','rgba('+topTint.join(',')+',.36)');
+    style.setProperty('--moon-bar-edge','rgba('+topInk.join(',')+',.17)');
     const composer = composerPalette(mix(surface, backdrop, .25));
     const menuInk = uiInk(menu);
     if (contrast(luminance(menuInk),luminance(hover)) < 4.5) hover = menu;
@@ -1097,7 +1124,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       '--moon-native-ink': ink,
       '--moon-native-muted': muted,
       '--moon-menu-ink': menuInk,
-      '--moon-bar-ink': readableInk(mix(backdrop, [208,209,202], Number.isFinite(topOpacity) ? topOpacity/100 : 0)),
+      '--moon-bar-ink': topInk,
+      '--moon-bar-tint': topTint,
       '--moon-send-ink': composer.ink,
       '--moon-composer-bg': composer.base,
       '--moon-ui-control-color': control,
@@ -1105,7 +1133,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       '--moon-ui-hover-color': hover,
       '--moon-ui-selected-color': selected,
       '--moon-ui-border-color': border
-    })) style.setProperty(k, cssRGB(v));
+    })) style.setProperty(k, cssRGB(v),flags.strong ? 'important' : '');
     style.setProperty('--moon-paper-veil', `${prefs.veil}%`);
   }
 
@@ -1115,7 +1143,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     }
     return new Promise((resolve, reject) => {
       const img = new host.Image();
-      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      if (new URL(url,doc.baseURI).origin !== host.location.origin) img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
       img.onerror = () => reject(new Error('壁纸受跨域限制'));
       img.src = url;
@@ -1126,7 +1155,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (!prefs.blur) return null;
     const dpr = Math.min(2, Math.max(1, host.devicePixelRatio || 1));
     const rw = Math.max(340, host.innerWidth || 420), rh = Math.max(600, host.innerHeight || 800);
-    const scale = Math.min(dpr * 0.65, 960 / rw, 1600 / rh);
+    const scale = mobile.matches ? Math.min(.75, 420 / rw, 760 / rh) : Math.min(dpr * 0.65, 960 / rw, 1600 / rh);
     const w = Math.max(1, Math.round(rw * scale)), h = Math.max(1, Math.round(rh * scale));
     const canvas = doc.createElement('canvas');
     canvas.width = w; canvas.height = h;
@@ -1156,7 +1185,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const html = doc.documentElement;
     if (prefs.blur <= 0) {
       revokeBlurUrl();
-      html.style.setProperty('--moon-paper-image', cssUrl(source));
+      html.style.setProperty('--moon-paper-image', cssUrl(source),flags.strong ? 'important' : '');
       status(canSample ? '壁纸已显示 · 已提取壁纸颜色' : '壁纸已显示 · 使用主题色作为后备');
       return;
     }
@@ -1167,7 +1196,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       if (blurred && enabled && current === blurGeneration) {
         revokeBlurUrl();
         currentBlobUrl = blurred.startsWith('blob:') ? blurred : '';
-        html.style.setProperty('--moon-paper-image', cssUrl(blurred));
+        html.style.setProperty('--moon-paper-image', cssUrl(blurred),flags.strong ? 'important' : '');
       } else if (blurred?.startsWith('blob:')) {
         host.URL.revokeObjectURL(blurred);
       }
@@ -1179,8 +1208,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     host?.removeEventListener('focus', checkWallpaper);
     doc?.removeEventListener('visibilitychange', checkWallpaper);
     for (const off of wallpaperListeners.splice(0)) off();
-    host?.clearTimeout(retryTimer);
-    watchedNodes = []; visibleLayer = null; chatMessage = null; sampleFailures = 0;
+    watchedNodes = []; visibleLayer = null; chatMessage = null;
     host?.clearTimeout(resizeTimer);
     watcher?.disconnect(); watcher = null;
     if (timer !== null) host?.clearTimeout(timer);
@@ -1202,7 +1230,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       html.classList.remove('moon-wallpaper-sync-on');
       applyExtraAppearance();
       for (const key of [
-        '--moon-paper-image', '--moon-paper-veil',
+        '--moon-paper-image', '--moon-paper-veil','--moon-bar-tint','--moon-bar-edge','--moon-bar-wash',
         '--moon-composer-bg','--moon-composer-min-opacity',
         '--moon-book-title','--moon-book-note','--moon-book-meta','--moon-book-rule',
         '--moon-native-surface','--moon-native-ink','--moon-native-muted','--moon-native-wash','--moon-menu-ink','--moon-bar-ink','--moon-send-ink',
@@ -1217,78 +1245,69 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     status('已关闭壁纸同步；原来的 UI 配色已恢复。');
   }
 
-  async function refresh() {
+  async function refresh(url = readWallpaper()) {
     if (!enabled || disposed || !doc) return;
     const current = ++generation;
     blurGeneration++;
-    const url = readWallpaper();
-    host.clearTimeout(retryTimer);
-    if (!url) {
-      snapshotCurrentWallpaperMemory(); source = ''; scene = null; canSample = false;
-      sampled = themeFallback(); revokeBlurUrl();
-      doc.documentElement.style.removeProperty('--moon-paper-image');
-      doc.documentElement.classList.add('moon-wallpaper-sync-on');
-      applyPalette(); applyExtraAppearance(); updateControls();
-      status('尚未检测到壁纸，已沿用纸色或主题。'); return;
+    host.clearTimeout(resizeTimer);
+    const html = doc.documentElement;
+    if (!html.classList.contains('moon-wallpaper-sync-on')) {
+      html.classList.add('moon-wallpaper-sync-on');
+      makeEffectStyle();
     }
-    const isWallpaperChanged = source !== url;
-    if (isWallpaperChanged && source) snapshotCurrentWallpaperMemory();
+    const isStale = () => !enabled || disposed || current !== generation;
+    const inline = visibleLayer?.style.backgroundImage;
+    let next = null, image = null;
+    if (url) {
+      status('正在提取壁纸颜色……');
+      try {
+        const geometry = sceneGeometry(url);
+        next = geometry && sceneCache.get(geometry.cacheKey);
+        if (!next || prefs.blur > 0) {
+          image = await loadForPalette(url);
+          if (isStale() || inline !== visibleLayer?.style.backgroundImage) return;
+          if (!next) next = readScene(image, geometry);
+        }
+      } catch (_) {
+        // Inaccessible images use a readable palette once. Do not repeatedly
+        // repaint every message for a blocked canvas or a cross-origin URL.
+      }
+    }
+    if (isStale() || inline !== visibleLayer?.style.backgroundImage) return;
+    const changed = source !== url;
+    if (changed && source) snapshotCurrentWallpaperMemory();
     source = url;
-    const restoredFromMemory = isWallpaperChanged && restoreWallpaperMemoryIfAvailable(url);
-    if (isWallpaperChanged) {
-      const memory = restoredFromMemory && wallpaperMemories[normalizeWallpaperKey(url)];
+    const restored = changed && !!url && restoreWallpaperMemoryIfAvailable(url);
+    if (changed && url) {
+      const memory = restored && wallpaperMemories[normalizeWallpaperKey(url)];
       manualPaper = !!memory && (memory.manualPaper ?? typeof memory.paperOpacity === 'number');
       pendingPaper = prefs.autoPaper && prefs.readingPaper && !manualPaper;
-      scene = null;
-      sampleFailures = 0;
       if (prefs.colorsOn && lastWallpaper !== url) resetInkOverrides();
       lastWallpaper = url;
       undoState = '';
       lastSaved = JSON.stringify(prefs);
       savePrefs();
     }
-
-    const html = doc.documentElement;
-    revokeBlurUrl();
-    html.style.setProperty('--moon-paper-image', cssUrl(url));
-    sampled = themeFallback();
-    canSample = false;
-    applyPalette();
-    html.classList.add('moon-wallpaper-sync-on');
-    applyExtraAppearance();
-    updateControls();
-    status('壁纸已显示，正在尝试提取配色……');
-
-    try {
-      const image = await loadForPalette(url);
-      if (!enabled || disposed || current !== generation) return;
+    if (url !== cachedUrl || image) {
       cachedImage = image;
-      cachedUrl = url;
-      try {
-        scene = readScene(image);
-        sampled = scene.mean;
-        canSample = true;
-      } catch (_) {
-        canSample = false;
-      }
-      applyPalette();
-      applyExtraAppearance();
-      updateControls();
-      if (prefs.blur > 0) await updatePanelBlurOnly(image);
-      if (!enabled || current !== generation) return;
-      const memTag = restoredFromMemory ? ' · 已恢复此壁纸的纸面外观' : '';
-      status((canSample ? '壁纸已显示 · 已提取壁纸颜色' : '壁纸已显示 · 使用主题色后备') + memTag);
-    } catch (_) {
-      if (!enabled || disposed || current !== generation) return;
-      status('壁纸已显示 · 图片不能读取像素，控件使用主题色作为后备');
-    } finally {
-      if (enabled && !disposed && current === generation && !canSample && sampleFailures < 3) {
-        const delay = [450, 1400, 4500][sampleFailures++];
-        retryTimer = host.setTimeout(() => {
-          if (enabled && current === generation && readWallpaper() === url) refresh();
-        }, delay);
-      }
+      cachedUrl = image ? url : '';
     }
+    scene = next;
+    sampled = scene ? scene.mean : themeFallback();
+    canSample = !!scene;
+    inkScene = undefined;
+    // Keep the previous palette until the selected wallpaper is ready. Apply
+    // only the final colors and image together, without an intermediate gray.
+    applyExtraAppearance(true);
+    revokeBlurUrl();
+    if (url) html.style.setProperty('--moon-paper-image', cssUrl(url), flags.strong ? 'important' : '');
+    else html.style.removeProperty('--moon-paper-image');
+    updateControls();
+    if (prefs.blur > 0 && image) await updatePanelBlurOnly(image);
+    if (isStale()) return;
+    const memTag = restored ? ' · 已恢复此壁纸的纸面外观' : '';
+    status(!url ? '尚未检测到壁纸，已沿用纸色或主题。' : canSample ?
+      '壁纸已显示 · 已提取壁纸颜色' + memTag : '当前壁纸取色受限，可手动选择纸色与字色。');
   }
 
   function resetInkOverrides() {
@@ -1314,25 +1333,26 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const message = doc.querySelector('#chat .mes');
     const chatChanged = chatMessage !== message;
     chatMessage = message;
-    if (layerChanged) sceneCache.clear();
-    if (readWallpaper(node) !== source || layerChanged) { refresh(); return true; }
+    const url = readWallpaper(node);
+    if (url !== source || layerChanged) { refresh(url); return true; }
     if (chatChanged && scene) {
       inkScene = undefined;
       applyExtraAppearance();
-      scheduleResample();
     }
   }
 
   const wallpaperListeners = [];
   function requestWallpaperCheck() {
-    if (timer !== null || disposed || !enabled) return;
+    if (disposed || !enabled) return;
+    host.clearTimeout(timer);
     timer = host.setTimeout(() => {
       timer = null;
-      if (!doc.hidden && !checkWallpaper()) scheduleResample();
-    }, 65);
+      if (!doc.hidden && !checkWallpaper()) scheduleResample(true);
+    }, mobile.matches ? 155 : 85);
   }
   function startWatching() {
     stopWatching();
+    lastWidth = host.innerWidth;
     host.addEventListener('resize', scheduleResample);
     host.addEventListener('focus', checkWallpaper);
     doc.addEventListener('visibilitychange', checkWallpaper);
@@ -1351,15 +1371,28 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     chatMessage = doc.querySelector('#chat .mes');
   }
 
-  function scheduleResample() {
+  function scheduleResample(force) {
+    // Mobile keyboards and collapsing address bars change only viewport height.
+    // Recolor on width/orientation and real wallpaper layout changes instead.
+    if (mobile.matches && force !== true && lastWidth === host.innerWidth) return;
+    lastWidth = host.innerWidth;
+    const current = generation;
     host.clearTimeout(resizeTimer);
-    resizeTimer = host.setTimeout(() => {
-      if (!enabled || !source || source !== cachedUrl || !cachedImage) return;
+    resizeTimer = host.setTimeout(async () => {
+      if (!enabled || !source || current !== generation || doc.hidden || timer !== null) return;
       try {
-        const next = readScene(cachedImage);
+        const geometry = sceneGeometry();
+        if (!geometry || !canSample) return;
+        let next = sceneCache.get(geometry.cacheKey);
+        if (!next) {
+          const image = await loadForPalette(source);
+          if (!enabled || current !== generation || timer !== null) return;
+          cachedImage = image; cachedUrl = source;
+          next = readScene(image,geometry);
+        }
         if (next === scene) return;
         scene = next; sampled = scene.mean; canSample = true;
-        applyPalette(); applyExtraAppearance(); updateControls();
+        applyExtraAppearance(true); updateControls();
       } catch (_) {}
     }, 180);
   }
@@ -1591,8 +1624,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     prefs.mode = modeId;
     if (PRESET_THEMES[modeId]) prefs.veil = PRESET_THEMES[modeId].veil;
     savePrefs();
-    applyPalette();
-    applyExtraAppearance();
+    applyExtraAppearance(true);
     updateControls();
     const label = AMBIENT_MODES.find(([id]) => id === modeId)?.[1] || modeId;
     status(`已切换至「${label}」氛围预设`);
@@ -2160,7 +2192,7 @@ button:disabled { opacity:.5; cursor:default; }
           const parsed = JSON.parse(raw);
           if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Object.keys(DEFAULTS).some(k=>k in parsed)) throw new Error('参数无效');
           applyStoredPrefs({...parsed,fontOn:prefs.fontOn,colorsOn:prefs.colorsOn});
-          savePrefs(); applyPalette(); applyExtraAppearance(); updateControls();
+          savePrefs(); applyExtraAppearance(true); updateControls();
           if (enabled) updatePanelBlurOnly();
           status('配色方案导入成功！');
         } catch (_) {
@@ -2172,7 +2204,7 @@ button:disabled { opacity:.5; cursor:default; }
       if (e.target.closest('[data-close]')) { dialog.close(); return; }
       if (e.target.closest('#moon-undo') && undoState) {
         applyStoredPrefs(JSON.parse(undoState)); fonts.setEnabled(prefs.fontOn); undoState = ''; lastSaved = '';
-        savePrefs(); applyPalette(); applyExtraAppearance(); updateControls();
+        savePrefs(); applyExtraAppearance(true); updateControls();
         if (enabled) updatePanelBlurOnly();
         return;
       }
@@ -2183,7 +2215,7 @@ button:disabled { opacity:.5; cursor:default; }
         fonts.setEnabled(prefs.fontOn);
         activeColorTab = 'bodyColor';
         if (source) delete wallpaperMemories[normalizeWallpaperKey(source)];
-        savePrefs(); applyPalette(); updateControls(); applyExtraAppearance();
+        savePrefs(); applyExtraAppearance(true); updateControls();
         if (enabled) refresh();
       }
     });
@@ -2198,8 +2230,8 @@ button:disabled { opacity:.5; cursor:default; }
   }
 
   function previewUrl() {
+    if (scene?.preview) return scene.preview;
     if (!scene?.crop || !cachedImage || cachedUrl!==source) return source;
-    if (scene.preview) return scene.preview;
     const {x,y,w,h,dx,dy,dw,dh}=scene.crop;
     const strip=Math.min(h,w/3);
     const canvas=doc.createElement('canvas');
@@ -2485,10 +2517,17 @@ button:disabled { opacity:.5; cursor:default; }
     function queue() {
       full=true; schedule();
     }
+    function messageChanged(index) {
+      // A single edit or swipe in an unbookmarked chat needs only its own button.
+      if (markedStamps.size || !Number.isInteger(index) || index < 0) { queue(); return; }
+      const row = chatNode?.querySelector('.mes[mesid="'+index+'"]');
+      if (row) { added.add(row); schedule(); }
+    }
     const ctx=context();
     for (const name of ['CHAT_CHANGED','MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_SWIPED']) {
       const event=(ctx?.eventTypes ?? ctx?.event_types)?.[name];
-      if (event && ctx.eventSource) { ctx.eventSource.on(event,queue); subscriptions.push([ctx.eventSource,event]); }
+      const fn = name==='MESSAGE_UPDATED' || name==='MESSAGE_SWIPED' ? messageChanged : queue;
+      if (event && ctx.eventSource) { ctx.eventSource.on(event,fn); subscriptions.push([ctx.eventSource,event,fn]); }
     }
     doc.addEventListener('click',messageClick);
     sync();
@@ -2496,7 +2535,7 @@ button:disabled { opacity:.5; cursor:default; }
       observer.disconnect(); host.cancelAnimationFrame(frame);
       list?.parentElement?.removeEventListener('toggle',render);
       list?.replaceChildren(); added.clear();
-      for (const [bus,event] of subscriptions) bus.removeListener(event,queue);
+      for (const [bus,event,fn] of subscriptions) bus.removeListener(event,fn);
       doc.removeEventListener('click',messageClick);
       doc.querySelectorAll(selector).forEach(btn=>btn.remove());
     }};
@@ -2519,7 +2558,7 @@ button:disabled { opacity:.5; cursor:default; }
       inkScene=undefined;
       if (enabled) {
         makeEffectStyle();
-        if (!checkWallpaper()) applyExtraAppearance();
+        if (!checkWallpaper()) applyExtraAppearance(true);
       }
     }
     updateControls();
@@ -2886,12 +2925,13 @@ button:disabled { opacity:.5; cursor:default; }
           + scope + priority + text + '{font-family:' + stack + ' !important}';
       }
       if (italic) {
+        const ink = root === page && italic.startsWith('#') ? 'var(--moon-italic-text-color)' : italic;
         if (italic.startsWith('#')) {
-          rules += (root.host ? ':host' : ':root') + '{--SmartThemeEmColor:' + italic + ' !important}';
+          rules += (root.host ? ':host' : ':root') + '{--SmartThemeEmColor:' + ink + ' !important}';
         }
         const targets = [emphasis, thought, thought+' *', emphasis+' :where(span,a)'];
         rules += targets.map(target => scope + target + priority + text).join(',')
-          + '{color:var(--pm-local-ink,' + italic + ') !important;-webkit-text-fill-color:currentColor !important}';
+          + '{color:var(--pm-local-ink,' + ink + ') !important;-webkit-text-fill-color:currentColor !important}';
       }
       return rules;
     }
@@ -2958,6 +2998,8 @@ button:disabled { opacity:.5; cursor:default; }
       },
       setItalic(value) {
         if (italic === value) return;
+        if (value.startsWith('#')) page.documentElement.style.setProperty('--moon-italic-text-color',value);
+        else page.documentElement.style.removeProperty('--moon-italic-text-color');
         italic = value; refresh();
       },
       // 本脚本的面板由创建者明确注册，不依赖扫描发现。

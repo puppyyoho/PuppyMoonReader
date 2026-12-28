@@ -1,5 +1,5 @@
-import { defaultCaption, iconRules } from './icons.js?v=1.1.2';
-import { priorityCSS } from './compat.js?v=1.1.2';
+import { defaultCaption, iconRules } from './icons.js?v=1.1.3';
+import { priorityCSS } from './compat.js?v=1.1.3';
 
 export function mountIsland() {
   // 纸月灵动岛：在固定尺寸的顶栏内独立移动胶囊外观。
@@ -67,9 +67,6 @@ html.${ACTIVE} #top-settings-holder {
   pointer-events: none !important;
   z-index: 3005 !important;
 
-  --moon-island-base: var(--moon-ui-menu-color, #D0D1CA);
-  --moon-island-soft: var(--moon-ui-control-color, #C0C4B9);
-  --moon-island-edge: var(--moon-ui-border-color, #94988B);
 }
 
 /* 三块表面相接：中段只伸缩，端盖各自移动，圆角和两端的描边随之保留。 */
@@ -91,17 +88,8 @@ html.${ACTIVE} .moon-island-surface > span {
   top: 0;
   bottom: 0;
   box-sizing: border-box;
-  background-color: color-mix(in srgb, var(--moon-island-base) 16%, transparent);
-  background-image: linear-gradient(180deg,
-    color-mix(in srgb, var(--moon-island-base) 24%, transparent),
-    color-mix(in srgb, var(--moon-island-soft) 10%, transparent) 58%, transparent);
-  border: 1px solid color-mix(in srgb, var(--moon-island-edge) 44%, transparent);
-}
-@supports not (color:color-mix(in srgb, black 50%, transparent)) {
-  html.${ACTIVE} .moon-island-surface > span {
-    background:rgba(155,155,155,.16);
-    border:1px solid rgba(128,128,128,.35);
-  }
+  background:var(--moon-bar-wash,rgba(155,155,155,.16)) !important;
+  border:1px solid var(--moon-bar-edge,rgba(128,128,128,.35));
 }
 html.${ACTIVE} .moon-island-surface > .moon-island-left,
 html.${ACTIVE} .moon-island-surface > .moon-island-right {
@@ -164,23 +152,18 @@ html.${ACTIVE} #top-settings-holder > #${TRIGGER_ID} {
   text-align: center !important;
   white-space: nowrap !important;
   overflow: visible !important;
-  color: var(--moon-native-ink,#373934) !important;
+  color: var(--moon-bar-ink,var(--SmartThemeBodyColor,#373934)) !important;
   -webkit-text-fill-color: currentColor !important;
-  text-shadow: none !important;
+  text-shadow: 0 0 2px var(--moon-bar-tint,transparent) !important;
   border: 0 !important;
   border-radius: 999px !important;
-  background: var(--moon-native-surface,#eeeee9) !important;
+  background: transparent !important;
   transition: opacity 125ms ease 65ms, visibility 0s 65ms !important;
   box-shadow: none !important;
   cursor: pointer !important;
   pointer-events: auto !important;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-}
-@supports (color:color-mix(in srgb, black 50%, transparent)) {
-  html.${ACTIVE} #top-settings-holder > #${TRIGGER_ID} {
-    background:color-mix(in srgb,var(--moon-native-surface,#eeeee9) 84%,transparent) !important;
-  }
 }
 html.${ACTIVE} #top-settings-holder > #${TRIGGER_ID}::before {
   content:"" !important;
