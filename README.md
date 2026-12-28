@@ -6,7 +6,7 @@ SillyTavern 前端扩展，整合纸月调色 6.3.3 和透明灵动岛 4.0 轻�
 
 1. 先停用酒馆助手里的旧版纸月调色和灵动岛。保留原来的浏览器数据。
 2. 在酒馆「扩展 → 安装扩展」中粘贴 `https://github.com/puppyyoho/PuppyMoonReader.git`，安装后刷新。
-3. 在魔杖菜单或扩展设置里点 **PuppyMoon · 纸月**。
+3. 在魔杖菜单点 **PuppyMoon · 纸月**，或在扩展设置展开同名折叠栏。折叠栏内可切换顶部灵动岛、展开动画、强力覆盖和消息书签，点击「打开纸月控制台」可调整其余选项。
 
 使用离线压缩包时，把解压后的 `PuppyMoonReader` 文件夹放入酒馆的 `public/scripts/extensions/third-party/`。确保目录下直接有 `manifest.json`，不要套两层文件夹。两种方式选一种即可。
 

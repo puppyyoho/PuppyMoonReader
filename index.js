@@ -18,14 +18,37 @@ function start() {
     window.__moonPaperSyncV13?.dispose?.();
     window.__moonIslandClickV1?.dispose?.();
     let island, palette, closed = false;
-    const entry = document.createElement('button');
-    entry.type = 'button';
-    entry.className = 'menu_button menu_button_icon';
+    const entry = document.createElement('div');
     entry.id = 'puppymoon-settings';
-    entry.innerHTML = '<i class="fa-solid fa-moon" aria-hidden="true"></i><span>PuppyMoon · 纸月</span>';
-    entry.addEventListener('click', () => palette.open());
+    entry.innerHTML = `
+        <div class="inline-drawer">
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <b><i class="fa-solid fa-moon" aria-hidden="true"></i> PuppyMoon · 纸月</b>
+                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+            </div>
+            <div class="inline-drawer-content">
+                <div class="pm-shortcuts">
+                    <label class="checkbox_label"><input type="checkbox" data-quick="island"><span>顶部灵动岛</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-quick="motion"><span>展开动画</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-quick="strong"><span>强力覆盖</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-quick="bookmarks"><span>消息书签</span></label>
+                </div>
+                <button type="button" class="menu_button menu_button_icon pm-open">
+                    <i class="fa-solid fa-palette" aria-hidden="true"></i><span>打开纸月控制台</span>
+                </button>
+            </div>
+        </div>`;
+    entry.querySelector('.pm-open').addEventListener('click', () => palette.open());
+    entry.addEventListener('change', event => {
+        const name = event.target.dataset.quick;
+        if (name) palette.setFlag(name, event.target.checked);
+    });
 
     function sync() {
+        for (const input of entry.querySelectorAll('[data-quick]')) {
+            input.checked = flags[input.dataset.quick];
+            input.disabled = input.dataset.quick === 'motion' && !flags.island;
+        }
         root.classList.toggle('pm-strong', flags.strong);
         root.classList.toggle('pm-still', !flags.motion);
         if (flags.island && !island) island = mountIsland();

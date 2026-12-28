@@ -1,15 +1,13 @@
 /* Limit overrides to known SillyTavern surfaces. No catch-all resets on message descendants. */
 @layer puppyMoon {
-  #puppymoon-settings {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .6em;
-    width: 100%;
-    margin: .4em 0;
-    padding: .55em;
-    cursor: pointer;
+  #puppymoon-settings .pm-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,9em),1fr));
+    gap: .35em .75em;
+    margin-block: .55em;
   }
+  #puppymoon-settings .pm-shortcuts label { margin: 0; }
+  #puppymoon-settings .pm-open { width:100%; justify-content:center; }
 
   /* The theme may put its opaque backdrop on any of these nested boxes. */
   html.pm-strong.moon-wallpaper-sync-on :is(#sheld, #chat, #form_sheld),
@@ -51,12 +49,27 @@
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border-color: var(--moon-ui-border-color) !important;
+    background-blend-mode: normal !important;
+    mix-blend-mode: normal !important;
   }
-  html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(.inline-drawer,.inline-drawer-content,.inline-drawer-header,.range-block,.range-block-range,.range-block-counter),
-  html.pm-strong.moon-wallpaper-sync-on :is(#extensions_settings,#extensions_settings2,#user-settings-block,#advanced-formatting-controls) {
+  /* The outer user-settings-block IS the drawer, not an inner wrapper. */
+  html.pm-strong.moon-wallpaper-sync-on #top-settings-holder > .drawer > .drawer-content.openDrawer {
+    opacity: 1 !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(.inline-drawer,.inline-drawer-content,.range-block,.range-block-range,.range-block-counter,.range-block-range-and-counter),
+  html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(#extensions_settings,#extensions_settings2,#user-settings-block-content,#advanced-formatting-controls):not(.drawer-content),
+  html.pm-strong.moon-wallpaper-sync-on #user-settings-block-content > :is(div,fieldset):not(.drawer-content) {
     background: transparent !important;
     box-shadow: none !important;
     border-color: var(--moon-ui-border-color) !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(.inline-drawer-header,.ui-accordion-header) {
+    background: color-mix(in srgb,var(--moon-native-surface) 46%,transparent) !important;
+    box-shadow: none !important;
+    border-color: var(--moon-ui-border-color) !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on .drawer-content .inline-drawer-header:hover {
+    background: color-mix(in srgb,var(--moon-native-surface) 76%,transparent) !important;
   }
   html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) :is(.text_pole,select,textarea,input[type=text],input[type=number],.menu_button:not(.redWarningBG):not(.active)) {
     background-color: color-mix(in srgb,var(--moon-native-surface) 85%,transparent) !important;

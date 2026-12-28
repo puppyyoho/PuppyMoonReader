@@ -1886,24 +1886,7 @@ button:disabled { opacity:.5; cursor:default; }
     shadow.addEventListener('input', e => {
       const id = e.target?.id;
       if (e.target.dataset.pm) {
-        const key=e.target.dataset.pm;
-        change(key,e.target.checked);
-        if (key==='bookmarks') {
-          bookmarks?.dispose();
-          bookmarks=flags.bookmarks ? createBookmarks() : null;
-          bookmarks?.bind(shadow);
-        }
-        if (key==='strong') {
-          doc.getElementById(EFFECT_STYLE_ID)?.remove();
-          typography.repaint();
-          inkScene=undefined;
-          if (enabled) {
-            makeEffectStyle();
-            if (!source) doc.documentElement.classList.toggle('moon-wallpaper-sync-on',flags.strong);
-            if (!checkWallpaper()) applyExtraAppearance();
-          }
-        }
-        updateControls();
+        setFlag(e.target.dataset.pm,e.target.checked);
         return;
       }
       if (id === 'moon-font-on' || id === 'moon-colors-on') {
@@ -2415,6 +2398,28 @@ button:disabled { opacity:.5; cursor:default; }
   }
 
 
+  // Both the native extension drawer and the standalone dialog use this path.
+  function setFlag(key,value) {
+    if (disposed || !Object.hasOwn(flags,key) || flags[key]===value) return;
+    change(key,value);
+    if (key==='bookmarks') {
+      bookmarks?.dispose();
+      bookmarks=flags.bookmarks ? createBookmarks() : null;
+      if (shadow) bookmarks?.bind(shadow);
+    }
+    if (key==='strong') {
+      doc.getElementById(EFFECT_STYLE_ID)?.remove();
+      typography.repaint();
+      inkScene=undefined;
+      if (enabled) {
+        makeEffectStyle();
+        if (!source) doc.documentElement.classList.toggle('moon-wallpaper-sync-on',flags.strong);
+        if (!checkWallpaper()) applyExtraAppearance();
+      }
+    }
+    updateControls();
+  }
+
   function showControls() {
     try {
       if (!initialize()) { console.warn('[PuppyMoon] 未找到酒馆主页面'); return; }
@@ -2918,7 +2923,7 @@ button:disabled { opacity:.5; cursor:default; }
   try {
     initialize();
     addWandEntry();
-    return {open:showControls, dispose};
+    return {open:showControls, setFlag, dispose};
   } catch (error) {
     dispose();
     throw error;
