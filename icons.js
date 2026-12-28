@@ -29,6 +29,7 @@ const glyphs = [
     'M17 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M3 21q0-7 9-7t9 7Z'],
 ];
 
+export const defaultCaption = '我写给你的如此贫乏';
 export const styles = {theme:'跟随主题', line:'轻线', solid:'实心', text:'文字'};
 export function iconOptions() {
   return Object.entries(styles).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');
@@ -46,7 +47,7 @@ export function renderIconPreview(row, mode, size) {
   for (const [,name,line,solid] of glyphs) {
     const item=document.createElement('span');
     if (mode==='text') item.textContent=name;
-    else item.style.mask=mask(mode==='solid'?solid:line,mode==='solid')+' center/contain no-repeat';
+    else item.style.webkitMask=item.style.mask=mask(mode==='solid'?solid:line,mode==='solid')+' center/contain no-repeat';
     row.append(item);
   }
 }

@@ -1,14 +1,15 @@
-import { createPalette } from './palette.js';
-import { mountIsland } from './island.js';
-import { iconOptions, styles } from './icons.js';
+import { createPalette } from './palette.js?v=1.1.1';
+import { mountIsland } from './island.js?v=1.1.1';
+import { iconOptions, styles } from './icons.js?v=1.1.1';
 import { mountBottom } from './bottom.js';
+import { mountFallbackSheet } from './compat.js';
 
 const key = 'PuppyMoonReader';
 
 function start() {
     const ctx = window.SillyTavern.getContext();
     const root = document.documentElement;
-    const settings = ctx.extensionSettings[key] ??= {};
+    const settings = ctx.extensionSettings[key] || (ctx.extensionSettings[key] = {});
     const flags = {
         island: settings.island !== false,
         strong: settings.strong !== false,
@@ -16,14 +17,15 @@ function start() {
         bookmarks: settings.bookmarks !== false,
         bottom: settings.bottom === true,
         hover: settings.hover !== false,
-        icons: Object.hasOwn(styles,settings.icons) ? settings.icons : 'theme',
+        caption: typeof settings.caption === 'string' ? settings.caption.trim().slice(0, 16) : '',
+        icons: Object.prototype.hasOwnProperty.call(styles,settings.icons) ? settings.icons : 'theme',
         size: Number.isInteger(settings.size) && settings.size>=12 && settings.size<=30 ? settings.size : 0,
     };
     window.PuppyMoon?.dispose?.();
     // Clean up older Tavern Helper versions when switching to this extension.
     window.__moonPaperSyncV13?.dispose?.();
     window.__moonIslandClickV1?.dispose?.();
-    let island, bottom, palette, closed = false;
+    let island, bottom, palette, fallbackSheet, closed = false;
     const entry = document.createElement('div');
     entry.id = 'puppymoon-settings';
     entry.innerHTML = `
@@ -79,11 +81,12 @@ function start() {
         if (flags.island && !island) island = mountIsland();
         if (!flags.island && island) { island.dispose(); island = null; }
         island?.setIcons(flags.icons, flags.size);
+        island?.setCaption(flags.caption);
         if (flags.bottom && !bottom) bottom=mountBottom(flags);
         if (!flags.bottom && bottom) { bottom.dispose(); bottom=null; }
     }
     function change(name, value) {
-        if (!Object.hasOwn(flags, name) || flags[name] === value) return;
+        if (!Object.prototype.hasOwnProperty.call(flags, name) || flags[name] === value) return;
         flags[name] = settings[name] = value;
         sync();
         ctx.saveSettingsDebounced();
@@ -93,6 +96,7 @@ function start() {
         closed = true;
         window.removeEventListener('pagehide', onHide);
         entry.remove();
+        fallbackSheet?.remove();
         island?.dispose();
         bottom?.dispose();
         palette?.dispose();
@@ -103,6 +107,7 @@ function start() {
         if (!event.persisted) dispose();
     }
     try {
+        fallbackSheet = mountFallbackSheet();
         sync();
         palette = createPalette(flags, change);
         const target = document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings');

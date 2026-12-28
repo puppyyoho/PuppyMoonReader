@@ -76,31 +76,30 @@
     -webkit-tap-highlight-color:transparent;
     color:var(--moon-send-ink,var(--SmartThemeBodyColor,currentColor)) !important;
   }
-  html.pm-bottom-auto #pm-bottom-handle::before,
-  html.pm-bottom-auto #pm-bottom-handle::after {
+  html.pm-bottom-auto #pm-bottom-handle::before {
     content:"" !important;
     grid-area:1/1 !important;
     position:static !important;
     border-radius:999px !important;
     pointer-events:none !important;
     transition:transform .2s ease,opacity .18s ease !important;
-  }
-  html.pm-bottom-auto #pm-bottom-handle::before {
     width:76px !important; height:17px !important;
     background:color-mix(in srgb,var(--moon-composer-bg,var(--SmartThemeBlurTintColor,#888)) 64%,transparent) !important;
     border:1px solid color-mix(in srgb,currentColor 15%,transparent) !important;
   }
-  html.pm-bottom-auto #pm-bottom-handle::after {
-    width:34px !important; height:3px !important;
-    background:currentColor !important; opacity:.82;
+  html.pm-bottom-auto #pm-bottom-handle::after {content:none !important}
+  @supports not (color:color-mix(in srgb, black 50%, transparent)) {
+    html.pm-bottom-auto #pm-bottom-handle::before {
+      background:rgba(155,155,155,.16) !important;
+      border:1px solid rgba(128,128,128,.35) !important;
+    }
   }
   html.pm-bottom-auto .pm-bottom-open #pm-bottom-handle::before {transform:scale(.7,.75);opacity:.6}
-  html.pm-bottom-auto .pm-bottom-open #pm-bottom-handle::after {transform:scaleX(.7)}
-  html.pm-bottom-auto #pm-bottom-handle:focus-visible {outline:2px solid currentColor !important;outline-offset:-3px}
+  html.pm-bottom-auto #pm-bottom-handle:focus-visible {outline:none !important}
+  html.pm-bottom-auto #pm-bottom-handle:focus-visible::before {outline:1px solid currentColor !important;outline-offset:2px}
   @media (prefers-reduced-motion:reduce) {
     html.pm-bottom-auto #form_sheld#form_sheld,
-    html.pm-bottom-auto #form_sheld #pm-bottom-handle::before,
-    html.pm-bottom-auto #form_sheld #pm-bottom-handle::after {transition:none !important}
+    html.pm-bottom-auto #form_sheld #pm-bottom-handle::before {transition:none !important}
   }
 
   /* The theme may put its opaque backdrop on any of these nested boxes. */
@@ -224,18 +223,11 @@
     display:grid !important;
     place-items:center !important;
   }
-  html.pm-strong.moon-island-mounted #top-settings-holder::after {
-    content:"" !important;
-    background:var(--moon-top-icon-color,var(--book-nav-color,#4a4d46)) !important;
-    width:28px !important;
-    height:2.5px !important;
-    pointer-events:none !important;
-  }
   html.pm-strong.moon-island-mounted.moon-body-color-on #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
     color:var(--moon-bar-ink) !important;
     text-shadow:none !important;
   }
-  html.pm-still.moon-island-mounted #top-settings-holder::after,
+  html.pm-still.moon-island-mounted #top-settings-holder#top-settings-holder > #moon-island-trigger,
   html.pm-still.moon-island-mounted #top-settings-holder > .moon-island-surface,
   html.pm-still.moon-island-mounted #top-settings-holder > .moon-island-surface > span,
   html.pm-still.moon-island-mounted #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {

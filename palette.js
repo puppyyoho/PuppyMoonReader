@@ -1,4 +1,5 @@
-import { iconOptions, renderIconPreview } from './icons.js';
+import { defaultCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.1';
+import { canMix, layered, priorityCSS } from './compat.js';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -285,7 +286,7 @@ export function createPalette(flags, change) {
       }
     }
     if (!rules.length) { wallpaperStyle?.remove(); wallpaperStyle=null; return; }
-    const css='@layer puppyMoon {'+rules.join('\n')+'}';
+    const css=priorityCSS(rules.join('\n'));
     if (!wallpaperStyle) {
       wallpaperStyle=doc.createElement('style');
       wallpaperStyle.id='puppymoon-wallpaper-source';
@@ -408,7 +409,8 @@ export function createPalette(flags, change) {
     if (layerColors.has(css)) return layerColors.get(css);
     let rgba;
     if (/^rgba?\(/i.test(css)) rgba = css.match(/[\d.]+/g)?.map(Number);
-    else {
+    else if (/^#[0-9a-f]{6}$/i.test(css)) rgba = css.slice(1).match(/../g).map(pair => parseInt(pair,16));
+    else try {
       // Chromium may serialize a color-mix as color(srgb ...) with fractional channels.
       if (!colorContext) {
         const canvas = doc.createElement('canvas');
@@ -420,6 +422,9 @@ export function createPalette(flags, change) {
       colorContext.fillRect(0,0,1,1);
       const [r,g,b,a] = colorContext.getImageData(0,0,1,1).data;
       rgba = [r,g,b,a / 255];
+    } catch (_) {
+      // Some mobile privacy modes block pixel reads, even for a one-pixel canvas.
+      rgba = [0,0,0,0];
     }
     if (layerColors.size >= 48) layerColors.clear();
     layerColors.set(css, rgba);
@@ -437,9 +442,16 @@ export function createPalette(flags, change) {
       inkScene=undefined; generatedInks={}; paperWash='transparent'; roundedWash='none'; return;
     }
     let opacity = prefs.readingPaper ? prefs.paperOpacity / 100 : 0;
-    if (scene === inkScene && prefs.mode === inkMode && opacity === inkPaper) return;
+    if (scene && scene === inkScene && prefs.mode === inkMode && opacity === inkPaper) return;
     inkScene = scene; inkMode = prefs.mode; inkPaper = opacity;
-    if (!scene) { generatedInks = {}; paperWash = 'transparent'; roundedWash = 'none'; return; }
+    if (!scene) {
+      generatedInks = {};
+      const dark = prefs.mode === 'dark' || (prefs.mode === 'auto' && luminance(sampled) < .18);
+      readingWashRGB = dark ? [21,25,25] : [248,246,236];
+      paperWash = prefs.readingPaper ? 'rgba('+readingWashRGB.join(',')+','+opacity+')' : 'transparent';
+      roundedWash = opacity ? readingPaperImage(readingWashRGB,opacity) : 'none';
+      return;
+    }
 
     // 聊天气泡和聊天区的半透明底色也会改变屏幕上的实际明暗。
     const layers = [];
@@ -779,7 +791,14 @@ html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form {
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld:focus-within #send_form {
   --moon-compose-opacity:var(--moon-bottom-focus-opacity,78%);
 }
-html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form:has(#send_textarea:placeholder-shown)::after,
+@supports not (color:color-mix(in srgb, black 50%, transparent)) {
+  html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form {
+    background:var(--moon-composer-bg) !important;
+  }
+}
+html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form:has(#send_textarea:placeholder-shown)::after {
+  color:var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
+}
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form :is(#options_button,#extensionsMenuButton,#send_but) {
   color:var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
 }
@@ -809,7 +828,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
 }
 
 `;
-    if (flags.strong) node.textContent = '@layer puppyMoon {\n' + node.textContent + '\n}';
+    if (flags.strong) node.textContent = priorityCSS(node.textContent);
     doc.head.appendChild(node);
   }
 
@@ -850,7 +869,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       if (rgba?.length >= 3) layers.unshift(rgba);
     }
     for (const layer of layers) bg = mix(bg, layer, layer[3] ?? 1);
-    if (scene && prefs.readingPaper && readingWashRGB) bg = mix(bg, readingWashRGB, prefs.paperOpacity / 100);
+    if (prefs.readingPaper && readingWashRGB) bg = mix(bg, readingWashRGB, prefs.paperOpacity / 100);
     const ink = readableInk(bg);
     const style = doc.documentElement.style;
     for (const [role, amount, ratio] of [['title',0,4.5],['note',.16,4.5],['meta',.22,4.5],['rule',.46,3]]) {
@@ -877,7 +896,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
   function getEffectiveColor(key) {
     if (prefs[key]) return prefs[key];
     if (prefs.textMode === 'wallpaper' && generatedInks[key]) return generatedInks[key];
-    if (prefs.mode === 'dark') {
+    if (prefs.mode === 'dark' || (!scene && prefs.mode === 'auto' && luminance(sampled) < .18)) {
       const darkDefaults = {
         bodyColor: '#D8DDD6', quoteColor: '#94B4C8',
         italicColor: '#B8C2B9',
@@ -941,8 +960,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       html.style.setProperty('--moon-body-text-color',bodyColor);
     } else html.style.removeProperty('--moon-body-text-color');
     typography.setItalic(tint ? getEffectiveColor('italicColor') || 'var(--SmartThemeEmColor, inherit)' : '');
-    html.classList.toggle('moon-reading-paper', enabled && prefs.readingPaper && !!scene);
-    if (enabled && prefs.readingPaper && scene) html.style.setProperty('--moon-reading-paper',paperWash);
+    html.classList.toggle('moon-reading-paper', enabled && prefs.readingPaper);
+    if (enabled && prefs.readingPaper) html.style.setProperty('--moon-reading-paper',paperWash);
     else html.style.removeProperty('--moon-reading-paper');
     if (!enabled || !html.classList.contains('moon-wallpaper-sync-on')) {
       html.classList.remove(
@@ -982,7 +1001,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     }
 
     const boldCol = getEffectiveColor('boldColor') || getThemeHex('boldColor');
-    html.style.setProperty('--moon-bold-emphasis-ink', `color-mix(in srgb, ${boldCol} 78%, transparent)`);
+    html.style.setProperty('--moon-bold-emphasis-ink', canMix ? `color-mix(in srgb, ${boldCol} 78%, transparent)` : boldCol);
     if (prefs.boldEmphasis === 'none') html.removeAttribute('data-moon-bold-emphasis');
     else html.setAttribute('data-moon-bold-emphasis', prefs.boldEmphasis);
 
@@ -990,7 +1009,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     html.style.setProperty('--moon-mark-color', marker);
     html.style.setProperty('--moon-mark-opacity', `${prefs.markOpacity}%`);
     html.style.setProperty('--moon-mark-thickness', `${prefs.markThickness}px`);
-    html.style.setProperty('--moon-mark-ink', 'color-mix(in srgb, var(--moon-mark-color) var(--moon-mark-opacity), transparent)');
+    html.style.setProperty('--moon-mark-ink', canMix ? 'color-mix(in srgb, var(--moon-mark-color) var(--moon-mark-opacity), transparent)' : marker);
     if (prefs.quoteStyle === 'none') html.removeAttribute('data-moon-quote-style');
     else html.setAttribute('data-moon-quote-style', prefs.quoteStyle);
   }
@@ -1208,7 +1227,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       snapshotCurrentWallpaperMemory(); source = ''; scene = null; canSample = false;
       sampled = themeFallback(); revokeBlurUrl();
       doc.documentElement.style.removeProperty('--moon-paper-image');
-      doc.documentElement.classList.toggle('moon-wallpaper-sync-on',flags.strong);
+      doc.documentElement.classList.add('moon-wallpaper-sync-on');
       applyPalette(); applyExtraAppearance(); updateControls();
       status('尚未检测到壁纸，已沿用纸色或主题。'); return;
     }
@@ -1401,6 +1420,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
   function updateIconControls() {
     if (!shadow || !dialog?.open) return;
     shadow.getElementById('pm-top-tools').hidden=!flags.island;
+    const caption = shadow.getElementById('pm-caption');
+    if (shadow.activeElement !== caption) caption.value = flags.caption;
     shadow.getElementById('pm-icons').value=flags.icons;
     shadow.getElementById('pm-size').value=flags.size || (flags.icons==='text'?13:20);
     shadow.getElementById('pm-size-output').value=flags.size ? flags.size+' px' : '默认';
@@ -1416,6 +1437,11 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     shadow.getElementById('pm-hover').disabled=!flags.bottom;
     const on = shadow.getElementById('moon-enabled');
     if (on) on.checked = enabled;
+    const note = shadow.getElementById('pm-effect-note');
+    note.textContent = !enabled ? '壁纸同步已关闭，配色和阅读底已暂停。' :
+      !layered || !canMix ? '已启用浏览器兼容样式' : '';
+    note.hidden = !note.textContent;
+    shadow.querySelector('[data-off]').textContent = enabled ? '关闭效果' : '开启效果';
     const mem = shadow.getElementById('moon-memoryOn');
     if (mem) mem.checked = prefs.memoryOn;
     shadow.getElementById('moon-font-on').checked=prefs.fontOn;
@@ -1640,7 +1666,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const dims = {
       position: 'fixed', inset: '0', margin: 'auto', padding: '0',
       width: 'min(460px, calc(100vw - 24px))', maxWidth: 'calc(100vw - 24px)',
-      maxHeight: '86dvh', border: '0', borderRadius: '14px', background: 'transparent',
+      maxHeight: CSS.supports('height','1dvh') ? '86dvh' : '86vh', border: '0', borderRadius: '14px', background: 'transparent',
       boxShadow: 'none', color: '#262626', overflowY: 'auto', boxSizing: 'border-box'
     };
     for (const [key, value] of Object.entries(dims)) {
@@ -1772,6 +1798,9 @@ button:disabled { opacity:.5; cursor:default; }
         .sheet .heading h2 {margin:0; font:600 20px/1.45 Georgia,serif;letter-spacing:.015em}
         .sheet .toggle-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;padding:12px}
         .toggle-item input[type=checkbox] {appearance:none;-webkit-appearance:none;width:31px;height:18px;border:0;border-radius:15px;padding:0;position:relative;background:color-mix(in srgb,var(--moon-panel-ink) 22%,transparent)}
+        @supports not (color:color-mix(in srgb, black 50%, transparent)) {
+          .toggle-item input[type=checkbox] {background:var(--moon-panel-border)}
+        }
         .toggle-item input:checked {background:var(--moon-panel-ink)}
         .toggle-item input::after {content:"";display:block;width:12px;height:12px;position:absolute;top:3px;left:3px;border-radius:100%;background:var(--moon-panel-bg)}
         .toggle-item input:checked::after {left:16px}
@@ -1779,11 +1808,18 @@ button:disabled { opacity:.5; cursor:default; }
         .toggle-item input:disabled {opacity:.45;cursor:default}
         .pm-note {font-size:12px;color:var(--moon-panel-muted)}
         #pm-top-tools {margin-top:12px}
+        #pm-caption {min-width:0;flex:1;border:1px solid var(--moon-panel-border);border-radius:7px;padding:6px 9px;background:var(--moon-panel-control);color:inherit;font:inherit}
+        #pm-caption::placeholder {color:var(--moon-panel-muted)}
+        #pm-effect-note {padding:6px 0;color:var(--moon-panel-ink)}
         #pm-preview-icons {display:flex;align-items:center;justify-content:space-evenly;min-height:40px;
           background:var(--moon-panel-control);border:1px solid var(--moon-panel-border);border-radius:24px;
           font-size:12px;container-type:inline-size}
-        #pm-preview-icons span {display:block;width:min(var(--preview-size),10cqw);height:min(var(--preview-size),10cqw);background:currentColor}
-        #pm-preview-icons[data-mode=text] span {background:none;width:auto;height:auto;font-size:min(var(--preview-size),5cqw,20px)}
+        #pm-preview-icons span {display:block;width:min(var(--preview-size),7vw);height:min(var(--preview-size),7vw);background:currentColor}
+        #pm-preview-icons[data-mode=text] span {background:none;width:auto;height:auto;font-size:min(var(--preview-size),3.6vw,20px)}
+        @supports (width:1cqw) {
+          #pm-preview-icons span {width:min(var(--preview-size),10cqw);height:min(var(--preview-size),10cqw)}
+          #pm-preview-icons[data-mode=text] span {font-size:min(var(--preview-size),5cqw,20px)}
+        }
         .pm-size-box {display:flex;gap:8px;align-items:center;margin-top:8px}
         .pm-size-box input {flex:1}
         .pm-size-box output {min-width:3em;text-align:right}
@@ -1793,6 +1829,7 @@ button:disabled { opacity:.5; cursor:default; }
       </style>
       <section class="sheet">
         <header class="heading"><h2>嘎嘎透明美化</h2><button type="button" class="close" data-close aria-label="关闭">×</button></header>
+        <div class="pm-note" id="pm-effect-note" role="status" hidden></div>
         <div class="preview-title" id="moon-preview-note">当前壁纸 · 聊天区预览</div>
         <div class="preview" id="moon-preview-box">
           <div class="preview-line" id="moon-body-preview">窗外落起了雨。<em id="moon-italic-preview">我放下手里的书。</em><br>
@@ -1813,6 +1850,7 @@ button:disabled { opacity:.5; cursor:default; }
 
         <div class="pm-note">强力覆盖会清除主题底色，保留头像与插图。</div>
         <section id="pm-top-tools">
+          <div class="reading-tools"><label for="pm-caption">灵动岛题字</label><input id="pm-caption" type="text" maxlength="16" placeholder="${defaultCaption}"></div>
           <div class="reading-tools"><label for="pm-icons">顶栏图标</label><select id="pm-icons">${iconOptions()}</select></div>
           <div id="pm-preview-icons" aria-hidden="true"></div>
           <div class="pm-size-box"><label for="pm-size">图标大小</label><input id="pm-size" type="range" min="12" max="30" step="1">
@@ -2012,6 +2050,11 @@ button:disabled { opacity:.5; cursor:default; }
     });
 
     shadow.addEventListener('change', e => {
+      if (e.target.id==='pm-caption') {
+        e.target.value = e.target.value.trim();
+        setFlag('caption',e.target.value);
+        return;
+      }
       if (e.target.id==='pm-size') return;
       if (e.target.type === 'range') { flushAppearance(); savePrefs(); updateControls(); return; }
       if (e.target.id === 'moon-color-hex') {
@@ -2132,7 +2175,7 @@ button:disabled { opacity:.5; cursor:default; }
         if (enabled) updatePanelBlurOnly();
         return;
       }
-      if (e.target.closest('[data-off]')) { restore(); return; }
+      if (e.target.closest('[data-off]')) { enabled ? restore() : turnOn(); return; }
       if (e.target.closest('[data-reset]')) {
         manualPaper = false; pendingPaper = false; inkScene = undefined;
         prefs = { ...DEFAULTS };
@@ -2172,7 +2215,13 @@ button:disabled { opacity:.5; cursor:default; }
   function updateQuotePreview() {
     if (shadow) {
       const card = shadow.getElementById('moon-preview-box');
-      const url = previewUrl();
+      let url;
+      try { url = previewUrl(); }
+      catch (_) {
+        // A blocked canvas export must not disable or overwrite the user's settings.
+        url = source;
+        if (scene) scene.preview = source;
+      }
       if (previewImage !== url) {
         previewImage = url;
         card.style.setProperty('--sample-image', url ? cssUrl(url) : 'none');
@@ -2455,9 +2504,9 @@ button:disabled { opacity:.5; cursor:default; }
 
   // Both the native extension drawer and the standalone dialog use this path.
   function setFlag(key,value) {
-    if (disposed || !Object.hasOwn(flags,key) || flags[key]===value) return;
+    if (disposed || !Object.prototype.hasOwnProperty.call(flags,key) || flags[key]===value) return;
     change(key,value);
-    if (key==='icons' || key==='size') { updateIconControls(); return; }
+    if (key==='icons' || key==='size' || key==='caption') { updateIconControls(); return; }
     if (key==='bookmarks') {
       bookmarks?.dispose();
       bookmarks=flags.bookmarks ? createBookmarks() : null;
@@ -2469,7 +2518,6 @@ button:disabled { opacity:.5; cursor:default; }
       inkScene=undefined;
       if (enabled) {
         makeEffectStyle();
-        if (!source) doc.documentElement.classList.toggle('moon-wallpaper-sync-on',flags.strong);
         if (!checkWallpaper()) applyExtraAppearance();
       }
     }
@@ -2482,7 +2530,10 @@ button:disabled { opacity:.5; cursor:default; }
       const el = makeDialog();
       if (!el.open) el.showModal();
       updateControls(); bookmarks?.render();
-    } catch (e) { console.error('[嘎嘎透明美化] 打开失败', e); restore(); }
+    } catch (e) {
+      console.error('[嘎嘎透明美化] 打开失败', e);
+      host?.toastr?.error('控制台打开失败，已保留当前美化设置。', '嘎嘎透明美化');
+    }
   }
 
   function dispose() {
@@ -2850,7 +2901,7 @@ button:disabled { opacity:.5; cursor:default; }
         for (const face of faces) root.fonts.add(face);
         item.faces = faces;
       }
-      const rules = flags.strong ? '@layer puppyMoon {' + css(root) + '}' : css(root);
+      const rules = flags.strong ? priorityCSS(css(root)) : css(root);
       if (item.style.textContent !== rules) item.style.textContent = rules;
       if (!item.style.parentNode) (root.host ? root : owner.head || owner.documentElement).append(item.style);
     }
