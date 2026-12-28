@@ -1,3 +1,5 @@
+import { iconOptions, renderIconPreview } from './icons.js';
+
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
   const KEY = 'moon-paper-reading-v4';
@@ -1396,11 +1398,22 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (value) value.style.background = `linear-gradient(to right, #000, ${valueColor})`;
   }
 
+  function updateIconControls() {
+    if (!shadow || !dialog?.open) return;
+    shadow.getElementById('pm-top-tools').hidden=!flags.island;
+    shadow.getElementById('pm-icons').value=flags.icons;
+    shadow.getElementById('pm-size').value=flags.size || (flags.icons==='text'?13:20);
+    shadow.getElementById('pm-size-output').value=flags.size ? flags.size+' px' : '默认';
+    shadow.getElementById('pm-size-reset').disabled=!flags.size;
+    if (flags.island) renderIconPreview(shadow.getElementById('pm-preview-icons'),flags.icons,flags.size);
+  }
   function updateControls(keepHSV = false) {
     if (!shadow || !dialog?.open) return;
+    updateIconControls();
     for (const input of shadow.querySelectorAll('[data-pm]')) input.checked=flags[input.dataset.pm];
     shadow.getElementById('moon-bookmarks').hidden=!flags.bookmarks;
     shadow.getElementById('pm-motion').disabled=!flags.island;
+    shadow.getElementById('pm-hover').disabled=!flags.bottom;
     const on = shadow.getElementById('moon-enabled');
     if (on) on.checked = enabled;
     const mem = shadow.getElementById('moon-memoryOn');
@@ -1765,6 +1778,16 @@ button:disabled { opacity:.5; cursor:default; }
         .toggle-item input:focus-visible {outline:2px solid var(--moon-panel-ink);outline-offset:2px}
         .toggle-item input:disabled {opacity:.45;cursor:default}
         .pm-note {font-size:12px;color:var(--moon-panel-muted)}
+        #pm-top-tools {margin-top:12px}
+        #pm-preview-icons {display:flex;align-items:center;justify-content:space-evenly;min-height:40px;
+          background:var(--moon-panel-control);border:1px solid var(--moon-panel-border);border-radius:24px;
+          font-size:12px;container-type:inline-size}
+        #pm-preview-icons span {display:block;width:min(var(--preview-size),10cqw);height:min(var(--preview-size),10cqw);background:currentColor}
+        #pm-preview-icons[data-mode=text] span {background:none;width:auto;height:auto;font-size:min(var(--preview-size),5cqw,20px)}
+        .pm-size-box {display:flex;gap:8px;align-items:center;margin-top:8px}
+        .pm-size-box input {flex:1}
+        .pm-size-box output {min-width:3em;text-align:right}
+        .pm-size-box button {padding:3px 7px;min-height:28px}
         @media(max-width:400px) {.sheet .toggle-row{gap:10px;padding:10px 8px}.toggle-item label{font-size:12px}}
         @media(max-width:330px) {.sheet .toggle-row{grid-template-columns:1fr}}
       </style>
@@ -1778,6 +1801,8 @@ button:disabled { opacity:.5; cursor:default; }
         <div class="toggle-row">
           <div class="toggle-item"><label for="pm-island">顶部灵动岛</label><input id="pm-island" type="checkbox" data-pm="island"></div>
           <div class="toggle-item"><label for="pm-motion">展开动画</label><input id="pm-motion" type="checkbox" data-pm="motion"></div>
+          <div class="toggle-item"><label for="pm-bottom">底栏自动隐藏</label><input id="pm-bottom" type="checkbox" data-pm="bottom"></div>
+          <div class="toggle-item"><label for="pm-hover">悬停唤出</label><input id="pm-hover" type="checkbox" data-pm="hover"></div>
           <div class="toggle-item"><label for="pm-strong">强力覆盖</label><input id="pm-strong" type="checkbox" data-pm="strong"></div>
           <div class="toggle-item"><label for="pm-bookmarks">消息书签</label><input id="pm-bookmarks" type="checkbox" data-pm="bookmarks"></div>
           <div class="toggle-item"><label for="moon-enabled">启用壁纸同步</label><input type="checkbox" id="moon-enabled"></div>
@@ -1787,6 +1812,12 @@ button:disabled { opacity:.5; cursor:default; }
         </div>
 
         <div class="pm-note">强力覆盖会清除主题底色，保留头像与插图。</div>
+        <section id="pm-top-tools">
+          <div class="reading-tools"><label for="pm-icons">顶栏图标</label><select id="pm-icons">${iconOptions()}</select></div>
+          <div id="pm-preview-icons" aria-hidden="true"></div>
+          <div class="pm-size-box"><label for="pm-size">图标大小</label><input id="pm-size" type="range" min="12" max="30" step="1">
+            <output id="pm-size-output" for="pm-size"></output><button type="button" id="pm-size-reset">默认</button></div>
+        </section>
         <div class="subheading"><span>纸面氛围</span></div>
         <div class="mode-grid" role="group" aria-label="氛围预设">${ambientButtons}</div>
 
@@ -1905,6 +1936,8 @@ button:disabled { opacity:.5; cursor:default; }
 
     shadow.addEventListener('input', e => {
       const id = e.target?.id;
+      if (id==='pm-icons') { setFlag('icons',e.target.value); return; }
+      if (id==='pm-size') { setFlag('size',e.target.valueAsNumber); return; }
       if (e.target.dataset.pm) {
         setFlag(e.target.dataset.pm,e.target.checked);
         return;
@@ -1979,6 +2012,7 @@ button:disabled { opacity:.5; cursor:default; }
     });
 
     shadow.addEventListener('change', e => {
+      if (e.target.id==='pm-size') return;
       if (e.target.type === 'range') { flushAppearance(); savePrefs(); updateControls(); return; }
       if (e.target.id === 'moon-color-hex') {
         if (!chooseColor(e.target.value)) { status('色号无效，请输入 #RRGGBB 或 #RGB'); updateControls(); }
@@ -1994,6 +2028,7 @@ button:disabled { opacity:.5; cursor:default; }
     });
 
     shadow.addEventListener('click', async e => {
+      if (e.target.closest('#pm-size-reset')) { setFlag('size',0); return; }
       const modeBtn = e.target.closest('[data-ambient-mode]');
       if (modeBtn) { applyAmbientMode(modeBtn.dataset.ambientMode); return; }
 
@@ -2422,6 +2457,7 @@ button:disabled { opacity:.5; cursor:default; }
   function setFlag(key,value) {
     if (disposed || !Object.hasOwn(flags,key) || flags[key]===value) return;
     change(key,value);
+    if (key==='icons' || key==='size') { updateIconControls(); return; }
     if (key==='bookmarks') {
       bookmarks?.dispose();
       bookmarks=flags.bookmarks ? createBookmarks() : null;

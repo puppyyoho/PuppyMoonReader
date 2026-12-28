@@ -1,5 +1,7 @@
 import { createPalette } from './palette.js';
 import { mountIsland } from './island.js';
+import { iconOptions, styles } from './icons.js';
+import { mountBottom } from './bottom.js';
 
 const key = 'PuppyMoonReader';
 
@@ -12,12 +14,16 @@ function start() {
         strong: settings.strong !== false,
         motion: settings.motion !== false,
         bookmarks: settings.bookmarks !== false,
+        bottom: settings.bottom === true,
+        hover: settings.hover !== false,
+        icons: Object.hasOwn(styles,settings.icons) ? settings.icons : 'theme',
+        size: Number.isInteger(settings.size) && settings.size>=12 && settings.size<=30 ? settings.size : 0,
     };
     window.PuppyMoon?.dispose?.();
     // Clean up older Tavern Helper versions when switching to this extension.
     window.__moonPaperSyncV13?.dispose?.();
     window.__moonIslandClickV1?.dispose?.();
-    let island, palette, closed = false;
+    let island, bottom, palette, closed = false;
     const entry = document.createElement('div');
     entry.id = 'puppymoon-settings';
     entry.innerHTML = `
@@ -32,6 +38,18 @@ function start() {
                     <label class="checkbox_label"><input type="checkbox" data-quick="motion"><span>展开动画</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="strong"><span>强力覆盖</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="bookmarks"><span>消息书签</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-quick="bottom"><span>底栏自动隐藏</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-quick="hover"><span>悬停唤出</span></label>
+                </div>
+                <div class="pm-icon-controls">
+                    <label for="pm-quick-icons">顶栏图标</label>
+                    <select id="pm-quick-icons" data-quick="icons">${iconOptions()}</select>
+                </div>
+                <div class="pm-icon-controls">
+                    <label for="pm-quick-size">图标大小</label>
+                    <input id="pm-quick-size" type="range" min="12" max="30" data-quick="size">
+                    <output for="pm-quick-size"></output>
+                    <button type="button" class="menu_button" data-default-size>默认</button>
                 </div>
                 <button type="button" class="menu_button menu_button_icon pm-open">
                     <i class="fa-solid fa-palette" aria-hidden="true"></i><span>打开美化控制台</span>
@@ -39,20 +57,30 @@ function start() {
             </div>
         </div>`;
     entry.querySelector('.pm-open').addEventListener('click', () => palette.open());
-    entry.addEventListener('change', event => {
+    entry.querySelector('[data-default-size]').onclick = () => palette.setFlag('size',0);
+    entry.addEventListener('input', event => {
         const name = event.target.dataset.quick;
-        if (name) palette.setFlag(name, event.target.checked);
+        if (name) palette.setFlag(name, event.target.type==='checkbox' ? event.target.checked :
+            name==='size' ? event.target.valueAsNumber : event.target.value);
     });
 
     function sync() {
         for (const input of entry.querySelectorAll('[data-quick]')) {
-            input.checked = flags[input.dataset.quick];
-            input.disabled = input.dataset.quick === 'motion' && !flags.island;
+            const name=input.dataset.quick;
+            if(name==='icons') input.value=flags.icons;
+            else if(name==='size') input.value=flags.size || (flags.icons==='text'?13:20);
+            else input.checked = flags[name];
+            input.disabled = name==='hover' ? !flags.bottom : ['motion','icons','size'].includes(name) && !flags.island;
         }
+        entry.querySelector('output').value=flags.size ? flags.size+' px' : '默认';
+        entry.querySelector('[data-default-size]').disabled=!flags.island || !flags.size;
         root.classList.toggle('pm-strong', flags.strong);
         root.classList.toggle('pm-still', !flags.motion);
         if (flags.island && !island) island = mountIsland();
         if (!flags.island && island) { island.dispose(); island = null; }
+        island?.setIcons(flags.icons, flags.size);
+        if (flags.bottom && !bottom) bottom=mountBottom(flags);
+        if (!flags.bottom && bottom) { bottom.dispose(); bottom=null; }
     }
     function change(name, value) {
         if (!Object.hasOwn(flags, name) || flags[name] === value) return;
@@ -66,6 +94,7 @@ function start() {
         window.removeEventListener('pagehide', onHide);
         entry.remove();
         island?.dispose();
+        bottom?.dispose();
         palette?.dispose();
         root.classList.remove('pm-strong', 'pm-still');
         if (window.PuppyMoon?.dispose === dispose) delete window.PuppyMoon;

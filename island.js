@@ -1,3 +1,5 @@
+import { iconRules } from './icons.js';
+
 export function mountIsland() {
   // 纸月灵动岛：在固定尺寸的顶栏内独立移动胶囊外观。
   const SINGLETON = '__moonIslandClickV1';
@@ -252,6 +254,23 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
   style.textContent = '@layer puppyMoon {\n' + css + '\n}';
   doc.head.appendChild(style);
 
+  const iconStyle = doc.createElement('style');
+  let currentMode, currentSize;
+  function setIcons(mode,size) {
+    if (mode!==currentMode) {
+      currentMode=mode;
+      iconStyle.textContent=mode==='theme' ? '' : '@layer puppyMoon {'+iconRules(mode)+'}';
+      if (mode==='theme') iconStyle.remove();
+      else if (!iconStyle.isConnected) doc.head.append(iconStyle);
+    }
+    if (size===currentSize && holder.dataset.pmIcons===mode) return;
+    currentSize=size;
+    holder.dataset.pmIcons=mode;
+    if (size) holder.style.setProperty('--pm-icon-size',size+'px');
+    else holder.style.removeProperty('--pm-icon-size');
+    holder.toggleAttribute('data-pm-sized',!!size);
+  }
+
   const surface = doc.createElement('span');
   surface.className = 'moon-island-surface';
   surface.setAttribute('aria-hidden', 'true');
@@ -368,9 +387,13 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
     surface.remove();
     trigger.remove();
     style.remove();
+    iconStyle.remove();
+    delete holder.dataset.pmIcons;
+    holder.removeAttribute('data-pm-sized');
+    holder.style.removeProperty('--pm-icon-size');
     if (host[SINGLETON]?.dispose === dispose) delete host[SINGLETON];
   }
 
-  host[SINGLETON] = { dispose };
+  host[SINGLETON] = { dispose, setIcons };
   return host[SINGLETON];
 }

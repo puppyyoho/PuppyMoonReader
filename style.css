@@ -8,6 +8,100 @@
   }
   #puppymoon-settings .pm-shortcuts label { margin: 0; }
   #puppymoon-settings .pm-open { width:100%; justify-content:center; }
+  #puppymoon-settings .pm-icon-controls { display:flex; gap:.6em; align-items:center; flex-wrap:wrap; margin:.5em 0; }
+  #puppymoon-settings .pm-icon-controls select { flex:1; min-width:6em; }
+  #puppymoon-settings .pm-icon-controls input { flex:1; min-width:6em; }
+  html.moon-island-mounted #top-settings-holder[data-pm-icons="theme"][data-pm-sized] > .drawer > .drawer-toggle > .drawer-icon {
+    --book-nav-icon-size:min(var(--pm-icon-size),8vw) !important;
+    --book-nav-text-size:min(var(--pm-icon-size),4vw) !important;
+    font-size:min(var(--pm-icon-size),8vw) !important;
+  }
+
+  /* Move only the composer. The chat viewport stays put throughout the transition. */
+  html.pm-bottom-auto {
+    --pm-grip-space: calc(32px + env(safe-area-inset-bottom,0px));
+  }
+  html.pm-bottom-auto #sheld > #chat {
+    flex:1 1 auto !important;
+    height:100% !important;
+    max-height:100% !important;
+    min-height:0 !important;
+    padding-bottom:var(--pm-grip-space) !important;
+    box-sizing:border-box !important;
+  }
+  html.pm-bottom-auto #form_sheld {
+    position:absolute !important;
+    inset:auto 0 0 !important;
+    width:100% !important;
+    margin:0 !important;
+    padding:var(--pm-grip-space) 0 env(safe-area-inset-bottom,0px) !important;
+    box-sizing:border-box !important;
+    z-index:1001 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+    border:0 !important;
+    opacity:1 !important;
+    visibility:visible !important;
+    pointer-events:none !important;
+    transform:translate3d(0,calc(100% - var(--pm-grip-space)),0) !important;
+    transition:transform 210ms cubic-bezier(.3,0,.25,1) !important;
+  }
+  html.pm-bottom-auto #form_sheld::before {content:none !important}
+  html.pm-bottom-auto #form_sheld.pm-bottom-open {
+    pointer-events:auto !important;
+    transform:translate3d(0,0,0) !important;
+    transition:transform 245ms cubic-bezier(.2,.8,.2,1) !important;
+  }
+  html.pm-bottom-auto #form_sheld #send_form {
+    border-radius:16px !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  html.pm-bottom-auto #form_sheld > #pm-bottom-handle {
+    position:absolute !important;
+    inset:0 0 auto !important;
+    margin:0 auto !important;
+    display:grid !important;
+    place-items:center !important;
+    width:min(152px,52%) !important;
+    height:32px !important;
+    min-height:0 !important;
+    padding:0 !important;
+    border:none !important;
+    background:none !important;
+    box-shadow:none !important;
+    pointer-events:auto !important;
+    cursor:pointer !important;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+    color:var(--moon-send-ink,var(--SmartThemeBodyColor,currentColor)) !important;
+  }
+  html.pm-bottom-auto #pm-bottom-handle::before,
+  html.pm-bottom-auto #pm-bottom-handle::after {
+    content:"" !important;
+    grid-area:1/1 !important;
+    position:static !important;
+    border-radius:999px !important;
+    pointer-events:none !important;
+    transition:transform .2s ease,opacity .18s ease !important;
+  }
+  html.pm-bottom-auto #pm-bottom-handle::before {
+    width:76px !important; height:17px !important;
+    background:color-mix(in srgb,var(--moon-composer-bg,var(--SmartThemeBlurTintColor,#888)) 64%,transparent) !important;
+    border:1px solid color-mix(in srgb,currentColor 15%,transparent) !important;
+  }
+  html.pm-bottom-auto #pm-bottom-handle::after {
+    width:34px !important; height:3px !important;
+    background:currentColor !important; opacity:.82;
+  }
+  html.pm-bottom-auto .pm-bottom-open #pm-bottom-handle::before {transform:scale(.7,.75);opacity:.6}
+  html.pm-bottom-auto .pm-bottom-open #pm-bottom-handle::after {transform:scaleX(.7)}
+  html.pm-bottom-auto #pm-bottom-handle:focus-visible {outline:2px solid currentColor !important;outline-offset:-3px}
+  @media (prefers-reduced-motion:reduce) {
+    html.pm-bottom-auto #form_sheld#form_sheld,
+    html.pm-bottom-auto #form_sheld #pm-bottom-handle::before,
+    html.pm-bottom-auto #form_sheld #pm-bottom-handle::after {transition:none !important}
+  }
 
   /* The theme may put its opaque backdrop on any of these nested boxes. */
   html.pm-strong.moon-wallpaper-sync-on :is(#sheld, #chat, #form_sheld),
