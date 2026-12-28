@@ -120,6 +120,13 @@
     -webkit-tap-highlight-color:transparent;
     color:var(--moon-send-ink,var(--SmartThemeBodyColor,currentColor)) !important;
   }
+  /* Span the chat edge for a mouse, then release both ends to the open toolbar. */
+  @media (any-hover:hover), (any-pointer:fine) {
+    html.pm-bottom-auto #form_sheld:not(.pm-bottom-open) > #pm-bottom-handle {
+      width:100% !important;
+      max-width:none !important;
+    }
+  }
   /* Keep the touch target and keyboard focus, with no visible handle at rest. */
   html.pm-bottom-auto #form_sheld > #pm-bottom-handle::before,
   html.pm-bottom-auto #form_sheld > #pm-bottom-handle::after {content:none !important}
@@ -143,11 +150,10 @@
     backdrop-filter: none !important;
   }
 
-  /* Remove decorative paint, never the pseudo-element content (epigraphs, counters, icons). */
+  /* Only clear shell overlays. Message pseudo-elements draw theme artwork,
+     including folded corners, dividers and avatar accents. */
   html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#send_form,#bg1,#bg2,#bg_custom)::before,
   html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#send_form,#bg1,#bg2,#bg_custom)::after,
-  html.pm-strong.moon-wallpaper-sync-on #chat :is(.mes,.mes_block,.mes_text,.mesAvatarWrapper)::before,
-  html.pm-strong.moon-wallpaper-sync-on #chat :is(.mes,.mes_block,.mes_text,.mesAvatarWrapper)::after,
   html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)::before,
   html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)::after {
     background: none !important;

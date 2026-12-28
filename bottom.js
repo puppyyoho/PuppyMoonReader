@@ -122,7 +122,43 @@ export function mountBottom(flags, ctx) {
         if (over) cancelClose();
         else release();
     }
-    on(bar,'pointerenter',e => {
+    // Require a fresh upward swipe after reaching the latest message.
+    // Leave native scrolling alone and measure only at the gesture boundaries.
+    const chat = document.getElementById('chat');
+    if (chat) {
+        let swipe = null;
+        const atEnd = () => chat.scrollHeight - chat.clientHeight - chat.scrollTop <= 2;
+        const passive = {passive:true, signal:controller.signal};
+        function startSwipe(e) {
+            swipe = null;
+            if (open || e.touches.length !== 1 || e.defaultPrevented) return;
+            if (e.target !== handle && e.target.closest('a,button,input,textarea,select,[contenteditable],[role="button"],.mes_buttons,.swipe_left,.swipe_right')) return;
+            if (!atEnd()) return;
+            const t = e.touches[0];
+            swipe = {id:t.identifier, x:t.clientX, y:t.clientY};
+        }
+        function endSwipe(e) {
+            const start = swipe;
+            swipe = null;
+            if (!start || open || e.defaultPrevented || e.touches.length || e.changedTouches.length !== 1) return;
+            const t = e.changedTouches[0];
+            const up = start.y - t.clientY;
+            if (t.identifier !== start.id || up < 44 || up < Math.abs(t.clientX - start.x) * 1.5) return;
+            if (!atEnd() || document.getSelection()?.isCollapsed === false) return;
+            // A scrollable code block or embedded card owns its own gestures.
+            for (let el = e.target; el && el !== chat && el !== handle; el = el.parentElement) {
+                if (el.scrollHeight > el.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+            }
+            tapped = true;
+            paint(true);
+        }
+        for (const node of [chat,handle]) {
+            node.addEventListener('touchstart',startSwipe,passive);
+            node.addEventListener('touchend',endSwipe,passive);
+            node.addEventListener('touchcancel',() => { swipe = null; },passive);
+        }
+    }
+    function enterBar(e) {
         if (!flags.hover || e.pointerType !== 'mouse') return;
         if (!open && performance.now() < sentUntil) return;
         // The moving handle can pass under a stationary cursor during collapse.
@@ -134,6 +170,12 @@ export function mountBottom(flags, ctx) {
             clearTimeout(reveal);
             reveal = setTimeout(() => { if (flags.hover && over) paint(true); }, 60);
         }
+    }
+    on(bar,'pointerenter',enterBar);
+    // After a click the expanding hit area can stay under the cursor for
+    // the entire collapse. Then the next real move has no new pointerenter.
+    on(handle,'pointermove',e => {
+        if (!open && !over && !e.buttons) enterBar(e);
     });
     on(bar,'pointerleave',e => {
         if (e.pointerType !== 'mouse') return;
