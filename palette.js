@@ -139,20 +139,17 @@ export function createPalette(flags, change) {
 
   function makePanelPalette(menu, wallpaper) {
     const bg = mix(menu, wallpaper, .12);
-    const relativeLuminance = rgb => {
-      const c = rgb.map(v => { const x = v / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
-      return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
-    };
-    const darkInk = [27, 31, 29], lightInk = [242, 244, 238];
-    const bgLum = relativeLuminance(bg);
-    const darkContrast = (bgLum + .05) / (relativeLuminance(darkInk) + .05);
-    const lightContrast = (relativeLuminance(lightInk) + .05) / (bgLum + .05);
-    const lightBackground = darkContrast >= lightContrast;
-    const ink = lightBackground ? darkInk : lightInk;
-    const subtleInk = mix(ink, bg, .18);
-    const control = mix(bg, ink, lightBackground ? .055 : .09);
-    const controlHover = mix(bg, ink, lightBackground ? .12 : .16);
-    const selected = mix(bg, ink, lightBackground ? .15 : .22);
+    const ink = uiInk(bg);
+    const lightBackground = luminance(ink) < luminance(bg);
+    // Keep the selected chip distinguishable without washing out its small caption.
+    let amount = lightBackground ? .15 : .22;
+    while (amount > 0 && contrast(luminance(ink), luminance(mix(bg,ink,amount))) < 5.5) {
+      amount = Math.max(0,amount-.02);
+    }
+    const control = mix(bg, ink, amount*.38);
+    const controlHover = mix(bg, ink, amount*.75);
+    const selected = mix(bg, ink, amount);
+    const subtleInk = softenInk(ink, selected, .18, 4.5);
     const border = mix(bg, ink, lightBackground ? .28 : .32);
     return { bg, ink, subtleInk, control, controlHover, selected, border };
   }
@@ -162,7 +159,7 @@ export function createPalette(flags, change) {
     const style = shadow.host.style;
     const map = {
       '--moon-panel-bg': panelPalette.bg,
-      '--moon-panel-default-ink': panelPalette.ink,
+      '--moon-panel-ink': panelPalette.ink,
       '--moon-panel-muted': panelPalette.subtleInk,
       '--moon-panel-control': panelPalette.control,
       '--moon-panel-hover': panelPalette.controlHover,
@@ -457,7 +454,7 @@ export function createPalette(flags, change) {
     });
     const brightness = tones.map(luminance);
     const median = brightness[2];
-    const darkInk = contrast(.008,median) >= contrast(.96,median);
+    let darkInk = contrast(0,median) >= contrast(1,median);
     // Keep the original light/dark paper choice based on the sampled chat background.
     const paper = darkInk ? [248,246,236] : [21,25,25];
     let bg = brightness;
@@ -484,12 +481,22 @@ export function createPalette(flags, change) {
           + Math.abs(light-preferred)*3;
         if (loss < lowest) { best=rgb; lowest=loss; }
       }
+      // Midtones can leave every candidate in the preferred hue range too faint.
+      // Only adjust generated text, never a manual swatch or a decorative mark.
+      if (target >= 4.5 && contrast(luminance(best),bg[2]) < 4.5) {
+        const end = darkInk ? [0,0,0] : [255,255,255];
+        for (let step=1; step<=20; step++) {
+          const candidate=mix(best,end,step/20);
+          if (contrast(luminance(candidate),bg[2]) >= 4.5) return toHex(candidate);
+        }
+        return toHex(end);
+      }
       return toHex(best);
     }
-    const bodyColor = !prefs.colorsOn ? getThemeHex('bodyColor') : darkInk ? ink(primary,.46,.24,.14,.32,5.6) : ink(primary,.43,.84,.72,.93,5.6);
-    generatedInks = {bodyColor};
+    const bodyInk = () => darkInk ? ink(primary,.46,.24,.14,.32,5.6) : ink(primary,.43,.84,.72,.93,5.6);
     if (prefs.readingPaper && prefs.autoPaper && pendingPaper) {
-      const ink = luminance(renderedRGBA(prefs.colorsOn ? getEffectiveColor('bodyColor') : bodyColor).slice(0,3));
+      generatedInks = prefs.colorsOn ? {bodyColor:bodyInk()} : {};
+      const ink = luminance(renderedRGBA(prefs.colorsOn ? getEffectiveColor('bodyColor') : getThemeHex('bodyColor')).slice(0,3));
       let bestAmount = 0, bestRatio = 0;
       for (let amount = 0; amount <= 100; amount += 5) {
         const ratio = Math.min(...tones.map(rgb => contrast(ink,luminance(mix(rgb,paper,amount/100)))));
@@ -506,6 +513,8 @@ export function createPalette(flags, change) {
     paperWash = prefs.readingPaper ? 'rgb('+paper.join(' ')+' / '+prefs.paperOpacity+'%)' : 'transparent';
     if (!prefs.colorsOn) { generatedInks={}; return; }
     bg = tones.map(rgb=>luminance(mix(rgb,paper,opacity)));
+    darkInk = contrast(0,bg[2]) >= contrast(1,bg[2]);
+    const bodyColor = bodyInk();
     generatedInks = darkInk ? {
       bodyColor,
       quoteColor:ink(accent,.75,.30,.19,.38,4.6),
@@ -720,40 +729,49 @@ html.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content
 }
 
 html.moon-wallpaper-sync-on.moon-body-color-on #chat {
-  --book-title-color: var(--moon-body-text-color);
+  --book-title-color: var(--moon-book-title);
   --book-note-color: var(--moon-book-note);
   --book-meta-color: var(--moon-book-meta);
   --book-rule-color: var(--moon-book-rule);
 }
 html.moon-wallpaper-sync-on.moon-body-color-on, html.moon-wallpaper-sync-on.moon-body-color-on.moon-dark-paper-on {
   --moon-top-icon-color: var(--moon-bar-ink) !important;
-  --moon-bottom-icon-color: var(--moon-body-text-color) !important;
+  --moon-bottom-icon-color: var(--moon-send-ink) !important;
   --moon-top-icon-active: var(--moon-bar-ink) !important;
-  --moon-bottom-icon-active: var(--moon-body-text-color) !important;
-  --moon-dropdown-ink: var(--moon-body-text-color) !important;
+  --moon-bottom-icon-active: var(--moon-send-ink) !important;
+  --moon-dropdown-ink: var(--moon-menu-ink) !important;
 }
 ${panels}, html.moon-wallpaper-sync-on.moon-body-color-on.moon-dark-paper-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) {
-  --SmartThemeBodyColor: var(--moon-body-text-color);
-  --color-text-main: var(--moon-body-text-color);
-  --color-text-muted: color-mix(in srgb,var(--moon-body-text-color) 83%,transparent);
-  color: var(--moon-body-text-color) !important;
-  text-shadow: none !important;
-}
-${panels} :is(label,legend,summary,h2,h3,h4,h5,small,output,textarea,select,button,.menu_button,.text_pole,.inline-drawer-header,.range-block-title,.range-block-counter,.drawer-icon,.fa-solid,.fa-regular,.fa-fw,input:not([type=color]),.checkbox_label span) {
-  color: var(--moon-body-text-color) !important;
+  --SmartThemeBodyColor: var(--moon-native-ink) !important;
+  --color-text-body: var(--moon-native-ink) !important;
+  --color-text-title: var(--moon-native-ink) !important;
+  --color-text-main: var(--moon-native-ink) !important;
+  --color-text-hover: var(--moon-native-ink) !important;
+  --color-text-muted: var(--moon-native-muted) !important;
+  --color-text-subtle: var(--moon-native-muted) !important;
+  --color-text-ticket: var(--moon-native-muted) !important;
+  --pm-local-ink: var(--moon-native-ink);
+  color: var(--moon-native-ink) !important;
   -webkit-text-fill-color: currentColor !important;
   text-shadow: none !important;
 }
-${panels} :is(input,textarea)::placeholder { color: var(--color-text-muted) !important; opacity:1; }
-${panels} :is(option,optgroup) { background-color: var(--moon-native-surface) !important; color: var(--moon-body-text-color) !important; }
-${panels} input[type=checkbox]:checked::after { border-color: var(--moon-body-text-color) !important; }
-${panels} :is(input,select,textarea,button,.menu_button):focus-visible { outline: 2px solid var(--moon-body-text-color); outline-offset: 1px; }
-html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_textarea { color: var(--moon-body-text-color) !important; -webkit-text-fill-color: currentColor; }
+${panels} :is(label,legend,summary,h2,h3,h4,h5,small,output,textarea,select,button,.menu_button,.text_pole,.inline-drawer-header,.range-block-title,.range-block-counter,.drawer-icon,.fa-solid,.fa-regular,.fa-fw,input:not([type=color]),.checkbox_label span) {
+  color: var(--moon-native-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+${panels} :is(input,textarea)::placeholder { color: var(--moon-native-muted) !important; opacity:1; }
+${panels} :is(option,optgroup) { background-color: var(--moon-native-surface) !important; color: var(--moon-native-ink) !important; }
+${panels} input[type=checkbox]:checked::after { border-color: var(--moon-native-ink) !important; }
+${panels} :is(input,select,textarea,button,.menu_button):focus-visible { outline: 2px solid var(--moon-native-ink); outline-offset: 1px; }
+html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_textarea { color: var(--moon-send-ink) !important; -webkit-text-fill-color: currentColor !important; }
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_textarea::placeholder {
-  color: var(--moon-body-text-color) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
+  color: var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form {
   --moon-compose-opacity: var(--moon-bottom-opacity,65%);
+  --pm-local-ink: var(--moon-send-ink);
+  color:var(--moon-send-ink) !important;
   background:color-mix(in srgb,var(--moon-composer-bg) max(var(--moon-compose-opacity),var(--moon-composer-min-opacity)),transparent) !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld:focus-within #send_form {
@@ -761,28 +779,30 @@ html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld:focus-within #send_fo
 }
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form:has(#send_textarea:placeholder-shown)::after,
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form :is(#options_button,#extensionsMenuButton,#send_but) {
-  color:var(--moon-body-text-color) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
+  color:var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on :is(#extensionsMenu,#options,#optionsPopout) {
-  --moon-dropdown-bg:var(--moon-composer-bg) !important;
-  --moon-dropdown-item:var(--moon-composer-bg) !important;
-  --moon-dropdown-hover:var(--moon-composer-hover) !important;
-  --moon-dropdown-ink:var(--moon-body-text-color) !important;
+  --moon-dropdown-bg:var(--moon-ui-menu-color) !important;
+  --moon-dropdown-item:var(--moon-ui-menu-color) !important;
+  --moon-dropdown-hover:var(--moon-ui-hover-color) !important;
+  --moon-dropdown-ink:var(--moon-menu-ink) !important;
+  --pm-local-ink:var(--moon-menu-ink);
   color:var(--moon-dropdown-ink) !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on :is(#extensionsMenu,#options .options-content,#optionsPopout),
 html.moon-wallpaper-sync-on.moon-body-color-on #options:is(.options-content,.list-group),
 html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#extensionsMenu) :is(.list-group,.list-group-item,.option,.options-content) {
-  background:var(--moon-composer-bg) !important;
-  color:var(--moon-body-text-color) !important;
+  background:var(--moon-ui-menu-color) !important;
+  color:var(--moon-menu-ink) !important;
+  -webkit-text-fill-color:currentColor !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#extensionsMenu) :is(.list-group-item,.option,li,[role="menuitem"]) :is(i,span,small,div),
 html.moon-wallpaper-sync-on.moon-body-color-on #extensionsMenu .extensionsMenuExtensionButton {
-  color:var(--moon-body-text-color) !important; -webkit-text-fill-color:currentColor !important;
+  color:var(--moon-menu-ink) !important; -webkit-text-fill-color:currentColor !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#extensionsMenu) :is(.list-group-item,.option,li,[role="menuitem"]):is(:hover,:focus-visible,:active,.selected,[aria-selected="true"]) {
-  background:var(--moon-composer-hover) !important;
-  color:var(--moon-body-text-color) !important;
+  background:var(--moon-ui-hover-color) !important;
+  color:var(--moon-menu-ink) !important;
   filter:none !important;
 }
 
@@ -791,8 +811,15 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     doc.head.appendChild(node);
   }
 
-  // Start with the wallpaper behind the heading, then composite the chat and message backgrounds.
-  function composerPalette(ink, tint) {
+  // Keep a little wallpaper hue only when it leaves enough contrast on this surface.
+  function uiInk(bg) {
+    const ink = readableInk(bg);
+    const tinted = mix(ink, scene?.accent || sampled, .16);
+    return contrast(luminance(tinted), luminance(bg)) >= 7 ? tinted : ink;
+  }
+
+  function composerPalette(tint) {
+    const ink = uiInk(tint);
     const light = luminance(ink);
     const end = contrast(light,0) >= contrast(light,1) ? [0,0,0] : [255,255,255];
     const score = rgb => contrast(light,luminance(rgb));
@@ -804,20 +831,11 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       return end;
     }
     const base=surface(tint,7);
-    const hover=surface(mix(base,ink,.16),4.5);
     // Bound translucency even when a bright or dark patch scrolls underneath.
     const worstBackdrop=end[0]===0 ? [255,255,255] : [0,0,0];
     let minimum=0;
     while (minimum<100 && score(mix(worstBackdrop,base,minimum/100))<4.5) minimum+=5;
-    return {base,hover,minimum};
-  }
-
-  function updateComposerPalette(bodyColor) {
-    const style=doc.documentElement.style;
-    const palette=composerPalette(renderedRGBA(bodyColor).slice(0,3),sampled);
-    style.setProperty('--moon-composer-bg',cssRGB(palette.base));
-    style.setProperty('--moon-composer-hover',cssRGB(palette.hover));
-    style.setProperty('--moon-composer-min-opacity',palette.minimum+'%');
+    return {base,ink,minimum};
   }
 
   function updateBookColors() {
@@ -919,7 +937,6 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       makeEffectStyle();
       const bodyColor=getEffectiveColor('bodyColor');
       html.style.setProperty('--moon-body-text-color',bodyColor);
-      updateComposerPalette(bodyColor);
     } else html.style.removeProperty('--moon-body-text-color');
     typography.setItalic(tint ? getEffectiveColor('italicColor') || 'var(--SmartThemeEmColor, inherit)' : '');
     html.classList.toggle('moon-reading-paper', enabled && prefs.readingPaper && !!scene);
@@ -949,7 +966,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       html.removeAttribute('data-moon-quote-style');
       html.removeAttribute('data-moon-bold-emphasis');
       for (const key of ['quote-text-color','bold-text-color','bold-emphasis-ink','mark-color','mark-opacity','mark-thickness','mark-ink',
-        'composer-bg','composer-hover','composer-min-opacity','book-title','book-note','book-meta','book-rule']) html.style.removeProperty('--moon-'+key);
+        'book-title','book-note','book-meta','book-rule']) html.style.removeProperty('--moon-'+key);
       return;
     }
     for (const [key, className, variable] of [
@@ -1039,7 +1056,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const base = prefs.mode === 'dark' || preset ? menu : sampled;
     const pale = luminance(readableInk(base)) < .2;
     const surface = mix(base, pale ? [248,247,243] : [18,22,21], .55);
-    const ink = readableInk(surface);
+    const ink = uiInk(surface);
     // Keep the image visible. Add wash only when the lighter or darker sampled areas need it.
     const muted = softenInk(ink, surface, .20, 4.5);
     const extremes = scene ? [scene.tones[0], scene.tones[4]] : [[0,0,0],[255,255,255]];
@@ -1049,15 +1066,19 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     style.setProperty('--moon-native-wash', 'rgb(' + surface.join(' ') + ' / ' + wash + ')');
     const backdrop = prefs.mode === 'dark' ? sampled.map(v => v * .46) : sampled;
     const rootStyle = host.getComputedStyle(doc.documentElement);
-    const sendOpacity = parseFloat(rootStyle.getPropertyValue('--moon-bottom-opacity'));
     const topOpacity = parseFloat(rootStyle.getPropertyValue('--moon-top-opacity'));
+    const composer = composerPalette(mix(surface, backdrop, .25));
+    const menuInk = uiInk(menu);
+    if (contrast(luminance(menuInk),luminance(hover)) < 4.5) hover = menu;
+    style.setProperty('--moon-composer-min-opacity',composer.minimum+'%');
     for (const [k, v] of Object.entries({
       '--moon-native-surface': surface,
       '--moon-native-ink': ink,
       '--moon-native-muted': muted,
-      '--moon-menu-ink': readableInk(menu),
+      '--moon-menu-ink': menuInk,
       '--moon-bar-ink': readableInk(mix(backdrop, [208,209,202], Number.isFinite(topOpacity) ? topOpacity/100 : 0)),
-      '--moon-send-ink': readableInk(mix(backdrop, menu, Number.isFinite(sendOpacity) ? sendOpacity/100 : 0)),
+      '--moon-send-ink': composer.ink,
+      '--moon-composer-bg': composer.base,
       '--moon-ui-control-color': control,
       '--moon-ui-menu-color': menu,
       '--moon-ui-hover-color': hover,
@@ -1161,7 +1182,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       applyExtraAppearance();
       for (const key of [
         '--moon-paper-image', '--moon-paper-veil',
-        '--moon-composer-bg','--moon-composer-hover','--moon-composer-min-opacity',
+        '--moon-composer-bg','--moon-composer-min-opacity',
         '--moon-book-title','--moon-book-note','--moon-book-meta','--moon-book-rule',
         '--moon-native-surface','--moon-native-ink','--moon-native-muted','--moon-native-wash','--moon-menu-ink','--moon-bar-ink','--moon-send-ink',
         '--moon-ui-control-color', '--moon-ui-menu-color', '--moon-ui-hover-color',
@@ -1602,7 +1623,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (dialog?.isConnected) return dialog;
     dialog = doc.createElement('dialog');
     dialog.id = DIALOG_ID;
-    dialog.setAttribute('aria-label', 'PuppyMoon · 纸月');
+    dialog.setAttribute('aria-label', '嘎嘎透明美化');
     const dims = {
       position: 'fixed', inset: '0', margin: 'auto', padding: '0',
       width: 'min(460px, calc(100vw - 24px))', maxWidth: 'calc(100vw - 24px)',
@@ -1629,7 +1650,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       <style>
         :host { color-scheme:light; --moon-panel-bg:#e6e8e1; --moon-panel-ink:#1d211d; --moon-panel-muted:#505850; --moon-panel-control:#e0e3da; --moon-panel-hover:#d5d8cf; --moon-panel-selected:#c5c9bf; --moon-panel-border:#9ba195; }
         *,*::before,*::after { box-sizing:border-box; }
-        .sheet { --moon-panel-ink:var(--moon-body-text-color,var(--moon-panel-default-ink,#1d211d)); --moon-panel-muted:color-mix(in srgb,var(--moon-panel-ink) 83%,transparent); color:var(--moon-panel-ink) !important; background:var(--moon-panel-bg) !important; border:1px solid var(--moon-panel-border);
+        .sheet { color:var(--moon-panel-ink) !important; background:var(--moon-panel-bg) !important; border:1px solid var(--moon-panel-border);
           border-radius:14px; padding:16px 17px; font:14px/1.65 "Huiwen-mincho",serif; }
         .heading,.caption { display:flex; align-items:center; justify-content:space-between; gap:10px; }
         .toggle-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 6px; padding:8px 10px;
@@ -1647,7 +1668,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
           border:0; background:transparent; appearance:auto; -webkit-appearance:auto; accent-color:var(--moon-panel-ink); }
         input[type=checkbox] { width:17px; height:17px; appearance:auto; -webkit-appearance:auto; accent-color:var(--moon-panel-ink); cursor:pointer; }
         button { font:13px/1.45 "Huiwen-mincho",serif; color:var(--moon-panel-ink) !important; background:var(--moon-panel-control);
-          border:1px solid var(--moon-panel-border); border-radius:7px; padding:8px 9px; min-height:34px; cursor:pointer; transition:background .15s ease; }
+          border:1px solid var(--moon-panel-border); border-radius:7px; padding:8px 9px; min-height:34px; cursor:pointer; }
         button:focus-visible,input:focus-visible { outline:2px solid var(--moon-panel-ink); outline-offset:2px; }
         .close { background:transparent !important; border:0; padding:0 6px; min-height:28px; font-size:23px; }
         .mode-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:8px 0 12px; }
@@ -1736,7 +1757,6 @@ button:disabled { opacity:.5; cursor:default; }
         .ink-follow-row {display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:12px;color:var(--moon-panel-muted)}
         #moon-follow-all {min-height:28px;padding:3px 8px;flex-shrink:0}
         .sheet .heading h2 {margin:0; font:600 20px/1.45 Georgia,serif;letter-spacing:.015em}
-        .heading h2 span {font-size:16px;font-weight:500;letter-spacing:.12em}
         .sheet .toggle-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;padding:12px}
         .toggle-item input[type=checkbox] {appearance:none;-webkit-appearance:none;width:31px;height:18px;border:0;border-radius:15px;padding:0;position:relative;background:color-mix(in srgb,var(--moon-panel-ink) 22%,transparent)}
         .toggle-item input:checked {background:var(--moon-panel-ink)}
@@ -1749,7 +1769,7 @@ button:disabled { opacity:.5; cursor:default; }
         @media(max-width:330px) {.sheet .toggle-row{grid-template-columns:1fr}}
       </style>
       <section class="sheet">
-        <header class="heading"><h2>PuppyMoon <span>· 纸月</span></h2><button type="button" class="close" data-close aria-label="关闭">×</button></header>
+        <header class="heading"><h2>嘎嘎透明美化</h2><button type="button" class="close" data-close aria-label="关闭">×</button></header>
         <div class="preview-title" id="moon-preview-note">当前壁纸 · 聊天区预览</div>
         <div class="preview" id="moon-preview-box">
           <div class="preview-line" id="moon-body-preview">窗外落起了雨。<em id="moon-italic-preview">我放下手里的书。</em><br>
@@ -2041,7 +2061,7 @@ button:disabled { opacity:.5; cursor:default; }
         shadow.getElementById('moon-code-box').hidden = false;
         shadow.getElementById('moon-read-code').hidden = exporting;
         field.readOnly = exporting;
-        field.placeholder = exporting ? '' : '粘贴纸月配色码';
+        field.placeholder = exporting ? '' : '粘贴配色码';
         field.value = exporting ? JSON.stringify({...prefs, ...currentInks()}) : '';
         field.focus();
         if (!exporting) { status('粘贴后点「应用配色码」'); return; }
@@ -2422,11 +2442,11 @@ button:disabled { opacity:.5; cursor:default; }
 
   function showControls() {
     try {
-      if (!initialize()) { console.warn('[PuppyMoon] 未找到酒馆主页面'); return; }
+      if (!initialize()) { console.warn('[嘎嘎透明美化] 未找到酒馆主页面'); return; }
       const el = makeDialog();
       if (!el.open) el.showModal();
       updateControls(); bookmarks?.render();
-    } catch (e) { console.error('[PuppyMoon] 打开失败', e); restore(); }
+    } catch (e) { console.error('[嘎嘎透明美化] 打开失败', e); restore(); }
   }
 
   function dispose() {
@@ -2783,7 +2803,7 @@ button:disabled { opacity:.5; cursor:default; }
         }
         const targets = [emphasis, thought, thought+' *', emphasis+' :where(span,a)'];
         rules += targets.map(target => scope + target + priority + text).join(',')
-          + '{color:' + italic + ' !important;-webkit-text-fill-color:currentColor !important}';
+          + '{color:var(--pm-local-ink,' + italic + ') !important;-webkit-text-fill-color:currentColor !important}';
       }
       return rules;
     }
@@ -2895,13 +2915,13 @@ button:disabled { opacity:.5; cursor:default; }
     item.className = 'list-group-item flex-container flexGap5';
     item.setAttribute('role', 'button');
     item.setAttribute('tabindex', '0');
-    item.setAttribute('aria-label', '打开 PuppyMoon · 纸月');
+    item.setAttribute('aria-label', '打开嘎嘎透明美化');
 
     const icon = main.document.createElement('div');
     icon.className = 'fa-fw fa-solid fa-moon extensionsMenuExtensionButton';
     icon.setAttribute('aria-hidden', 'true');
     const label = main.document.createElement('span');
-    label.textContent = 'PuppyMoon · 纸月';
+    label.textContent = '嘎嘎透明美化';
     label.style.whiteSpace = 'nowrap';
     item.append(icon, label);
 

@@ -23,7 +23,7 @@ function start() {
     entry.innerHTML = `
         <div class="inline-drawer">
             <div class="inline-drawer-toggle inline-drawer-header">
-                <b><i class="fa-solid fa-moon" aria-hidden="true"></i> PuppyMoon · 纸月</b>
+                <b><i class="fa-solid fa-moon" aria-hidden="true"></i> 嘎嘎透明美化</b>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content">
@@ -34,7 +34,7 @@ function start() {
                     <label class="checkbox_label"><input type="checkbox" data-quick="bookmarks"><span>消息书签</span></label>
                 </div>
                 <button type="button" class="menu_button menu_button_icon pm-open">
-                    <i class="fa-solid fa-palette" aria-hidden="true"></i><span>打开纸月控制台</span>
+                    <i class="fa-solid fa-palette" aria-hidden="true"></i><span>打开美化控制台</span>
                 </button>
             </div>
         </div>`;
@@ -82,8 +82,8 @@ function start() {
         window.addEventListener('pagehide', onHide);
     } catch (error) {
         dispose();
-        console.error('[PuppyMoon] 初始化失败', error);
-        window.toastr?.error('请查看浏览器控制台。', '纸月加载失败');
+        console.error('[嘎嘎透明美化] 初始化失败', error);
+        window.toastr?.error('请查看浏览器控制台。', '嘎嘎透明美化加载失败');
     }
 }
 

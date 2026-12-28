@@ -1,11 +1,11 @@
 {
-  "display_name": "PuppyMoon · 纸月",
+  "display_name": "嘎嘎透明美化",
   "loading_order": 70,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "puppyyoho",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "homePage": "https://github.com/puppyyoho/PuppyMoonReader"
 }

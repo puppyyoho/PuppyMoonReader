@@ -78,12 +78,14 @@
     box-shadow:none !important;
   }
   html.pm-strong.moon-wallpaper-sync-on :is(#form_sheld #send_form,#extensionsMenu,#options .options-content,#optionsPopout) {
-    background-color: color-mix(in srgb,var(--moon-composer-bg,var(--moon-native-surface)) 85%,transparent) !important;
     background-image: none !important;
     border-color: var(--moon-ui-border-color) !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on:not(.moon-body-color-on) :is(#form_sheld #send_form,#extensionsMenu,#options .options-content,#optionsPopout) {
+    background-color: color-mix(in srgb,var(--moon-native-surface) 85%,transparent) !important;
   }
   html.pm-strong.moon-body-color-on #chat .mes .mes_text > p,
   html.pm-strong.moon-body-color-on #chat .mes .mes_text > p > span:not([class]) {
