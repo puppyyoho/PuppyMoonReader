@@ -30,6 +30,22 @@ const glyphs = [
 ];
 
 export const defaultCaption = '我写给你的如此贫乏';
+// Both editors share IME handling. Never save a partially composed character.
+export function bindCaption(input, save) {
+  input.placeholder = defaultCaption;
+  input.maxLength = 16;
+  const commit = () => save(input.value.trim());
+  input.addEventListener('input', event => { if (!event.isComposing) commit(); });
+  input.addEventListener('compositionend', commit);
+  input.addEventListener('change', () => {
+    input.value = input.value.trim();
+    commit();
+  });
+  input.parentElement.querySelector('[data-caption-reset]').onclick = () => {
+    input.value = '';
+    commit();
+  };
+}
 export const styles = {theme:'跟随主题', line:'轻线', solid:'实心', text:'文字'};
 export function iconOptions() {
   return Object.entries(styles).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');

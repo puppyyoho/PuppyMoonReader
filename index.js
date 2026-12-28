@@ -1,8 +1,8 @@
-import { createPalette } from './palette.js?v=1.1.1';
-import { mountIsland } from './island.js?v=1.1.1';
-import { iconOptions, styles } from './icons.js?v=1.1.1';
+import { createPalette } from './palette.js?v=1.1.2';
+import { mountIsland } from './island.js?v=1.1.2';
+import { bindCaption, iconOptions, styles } from './icons.js?v=1.1.2';
 import { mountBottom } from './bottom.js';
-import { mountFallbackSheet } from './compat.js';
+import { mountFallbackSheet } from './compat.js?v=1.1.2';
 
 const key = 'PuppyMoonReader';
 
@@ -44,6 +44,11 @@ function start() {
                     <label class="checkbox_label"><input type="checkbox" data-quick="hover"><span>悬停唤出</span></label>
                 </div>
                 <div class="pm-icon-controls">
+                    <label for="pm-quick-caption">灵动岛文字</label>
+                    <input type="text" class="text_pole" id="pm-quick-caption">
+                    <button type="button" class="menu_button" data-caption-reset aria-label="恢复默认灵动岛文字">默认</button>
+                </div>
+                <div class="pm-icon-controls">
                     <label for="pm-quick-icons">顶栏图标</label>
                     <select id="pm-quick-icons" data-quick="icons">${iconOptions()}</select>
                 </div>
@@ -60,6 +65,8 @@ function start() {
         </div>`;
     entry.querySelector('.pm-open').addEventListener('click', () => palette.open());
     entry.querySelector('[data-default-size]').onclick = () => palette.setFlag('size',0);
+    const caption = entry.querySelector('#pm-quick-caption');
+    bindCaption(caption, value => palette.setFlag('caption', value));
     entry.addEventListener('input', event => {
         const name = event.target.dataset.quick;
         if (name) palette.setFlag(name, event.target.type==='checkbox' ? event.target.checked :
@@ -67,6 +74,7 @@ function start() {
     });
 
     function sync() {
+        if (document.activeElement !== caption) caption.value = flags.caption;
         for (const input of entry.querySelectorAll('[data-quick]')) {
             const name=input.dataset.quick;
             if(name==='icons') input.value=flags.icons;
@@ -88,7 +96,10 @@ function start() {
     function change(name, value) {
         if (!Object.prototype.hasOwnProperty.call(flags, name) || flags[name] === value) return;
         flags[name] = settings[name] = value;
-        sync();
+        if (name === 'caption') {
+            if (document.activeElement !== caption) caption.value = value;
+            island?.setCaption(value);
+        } else sync();
         ctx.saveSettingsDebounced();
     }
     function dispose() {

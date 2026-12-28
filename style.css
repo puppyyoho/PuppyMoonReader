@@ -11,6 +11,10 @@
   #puppymoon-settings .pm-icon-controls { display:flex; gap:.6em; align-items:center; flex-wrap:wrap; margin:.5em 0; }
   #puppymoon-settings .pm-icon-controls select { flex:1; min-width:6em; }
   #puppymoon-settings .pm-icon-controls input { flex:1; min-width:6em; }
+  #puppymoon-settings #pm-quick-caption {
+    width:auto; min-width:8em; text-align:center; letter-spacing:.1em;
+    border-radius:999px; font-family:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;
+  }
   html.moon-island-mounted #top-settings-holder[data-pm-icons="theme"][data-pm-sized] > .drawer > .drawer-toggle > .drawer-icon {
     --book-nav-icon-size:min(var(--pm-icon-size),8vw) !important;
     --book-nav-text-size:min(var(--pm-icon-size),4vw) !important;
@@ -61,8 +65,9 @@
     position:absolute !important;
     inset:0 0 auto !important;
     margin:0 auto !important;
-    display:grid !important;
-    place-items:center !important;
+    display:block !important;
+    -webkit-appearance:none !important;
+    appearance:none !important;
     width:min(152px,52%) !important;
     height:32px !important;
     min-height:0 !important;
@@ -76,30 +81,13 @@
     -webkit-tap-highlight-color:transparent;
     color:var(--moon-send-ink,var(--SmartThemeBodyColor,currentColor)) !important;
   }
-  html.pm-bottom-auto #pm-bottom-handle::before {
-    content:"" !important;
-    grid-area:1/1 !important;
-    position:static !important;
-    border-radius:999px !important;
-    pointer-events:none !important;
-    transition:transform .2s ease,opacity .18s ease !important;
-    width:76px !important; height:17px !important;
-    background:color-mix(in srgb,var(--moon-composer-bg,var(--SmartThemeBlurTintColor,#888)) 64%,transparent) !important;
-    border:1px solid color-mix(in srgb,currentColor 15%,transparent) !important;
-  }
-  html.pm-bottom-auto #pm-bottom-handle::after {content:none !important}
-  @supports not (color:color-mix(in srgb, black 50%, transparent)) {
-    html.pm-bottom-auto #pm-bottom-handle::before {
-      background:rgba(155,155,155,.16) !important;
-      border:1px solid rgba(128,128,128,.35) !important;
-    }
-  }
-  html.pm-bottom-auto .pm-bottom-open #pm-bottom-handle::before {transform:scale(.7,.75);opacity:.6}
-  html.pm-bottom-auto #pm-bottom-handle:focus-visible {outline:none !important}
-  html.pm-bottom-auto #pm-bottom-handle:focus-visible::before {outline:1px solid currentColor !important;outline-offset:2px}
+  /* Keep the touch target and keyboard focus, with no visible handle at rest. */
+  html.pm-bottom-auto #form_sheld > #pm-bottom-handle::before,
+  html.pm-bottom-auto #form_sheld > #pm-bottom-handle::after {content:none !important}
+  html.pm-bottom-auto #pm-bottom-handle:not(:focus-visible) {outline:none !important}
+  html.pm-bottom-auto #pm-bottom-handle:focus-visible {outline:1px dotted currentColor !important;outline-offset:-4px}
   @media (prefers-reduced-motion:reduce) {
-    html.pm-bottom-auto #form_sheld#form_sheld,
-    html.pm-bottom-auto #form_sheld #pm-bottom-handle::before {transition:none !important}
+    html.pm-bottom-auto #form_sheld#form_sheld {transition:none !important}
   }
 
   /* The theme may put its opaque backdrop on any of these nested boxes. */

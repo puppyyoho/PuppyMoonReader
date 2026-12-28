@@ -1,5 +1,5 @@
-import { defaultCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.1';
-import { canMix, layered, priorityCSS } from './compat.js';
+import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.2';
+import { canMix, layered, priorityCSS } from './compat.js?v=1.1.2';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -1808,7 +1808,9 @@ button:disabled { opacity:.5; cursor:default; }
         .toggle-item input:disabled {opacity:.45;cursor:default}
         .pm-note {font-size:12px;color:var(--moon-panel-muted)}
         #pm-top-tools {margin-top:12px}
-        #pm-caption {min-width:0;flex:1;border:1px solid var(--moon-panel-border);border-radius:7px;padding:6px 9px;background:var(--moon-panel-control);color:inherit;font:inherit}
+        #pm-caption {min-width:0;flex:1;border:1px solid var(--moon-panel-border);border-radius:999px;padding:7px;background:var(--moon-panel-control);color:inherit;font:500 12px/1.5 "Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;letter-spacing:.1em;text-align:center}
+        .pm-caption-row {gap:8px}
+        .pm-caption-row button {padding:4px 8px}
         #pm-caption::placeholder {color:var(--moon-panel-muted)}
         #pm-effect-note {padding:6px 0;color:var(--moon-panel-ink)}
         #pm-preview-icons {display:flex;align-items:center;justify-content:space-evenly;min-height:40px;
@@ -1850,7 +1852,10 @@ button:disabled { opacity:.5; cursor:default; }
 
         <div class="pm-note">强力覆盖会清除主题底色，保留头像与插图。</div>
         <section id="pm-top-tools">
-          <div class="reading-tools"><label for="pm-caption">灵动岛题字</label><input id="pm-caption" type="text" maxlength="16" placeholder="${defaultCaption}"></div>
+          <div class="reading-tools pm-caption-row">
+            <label for="pm-caption">灵动岛文字</label><input id="pm-caption" type="text">
+            <button type="button" data-caption-reset aria-label="恢复默认灵动岛文字">默认</button>
+          </div>
           <div class="reading-tools"><label for="pm-icons">顶栏图标</label><select id="pm-icons">${iconOptions()}</select></div>
           <div id="pm-preview-icons" aria-hidden="true"></div>
           <div class="pm-size-box"><label for="pm-size">图标大小</label><input id="pm-size" type="range" min="12" max="30" step="1">
@@ -1972,6 +1977,7 @@ button:disabled { opacity:.5; cursor:default; }
         <div class="actions"><button id="moon-undo" type="button">撤销上次调整</button><button type="button" data-reset>恢复全部默认</button><button type="button" data-off>关闭效果</button></div>
       </section>`;
 
+    bindCaption(shadow.getElementById('pm-caption'), value => setFlag('caption',value));
     shadow.addEventListener('input', e => {
       const id = e.target?.id;
       if (id==='pm-icons') { setFlag('icons',e.target.value); return; }
@@ -2050,11 +2056,6 @@ button:disabled { opacity:.5; cursor:default; }
     });
 
     shadow.addEventListener('change', e => {
-      if (e.target.id==='pm-caption') {
-        e.target.value = e.target.value.trim();
-        setFlag('caption',e.target.value);
-        return;
-      }
       if (e.target.id==='pm-size') return;
       if (e.target.type === 'range') { flushAppearance(); savePrefs(); updateControls(); return; }
       if (e.target.id === 'moon-color-hex') {
