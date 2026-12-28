@@ -12,8 +12,11 @@ export function mountBottom(flags) {
         node.addEventListener(type, fn, { capture, signal: controller.signal });
     const menuIds = ['extensionsMenu', 'options', 'optionsPopout', 'qr-assistant', 'quick-reply-menu'];
     const menuSelector = menuIds.map(id => '#' + id).join(',');
+    // Only the layout boxes themselves are blank. Extension buttons may be plain divs.
+    const blankArea = '#form_sheld,#send_form,#nonQRFormItems,#leftSendForm,#rightSendForm,#qr--bar,.qr--buttons,.qr--set';
     const hasFocusVisible = CSS.supports('selector(:focus-visible)');
     let open = false, over = false, tapped = false, pressed = null;
+    let blankStart = null, dismissed = null;
     let reveal = 0, close = 0;
 
     function editing() {
@@ -84,7 +87,8 @@ export function mountBottom(flags) {
             else paint(false);
         }, 175);
     }
-    function hide() {
+    function hide(click) {
+        dismissed = click ? {x:click.clientX, y:click.clientY, time:click.timeStamp} : null;
         tapped = over = false;
         pressed = null;
         if (editing()) document.activeElement.blur();
@@ -98,6 +102,9 @@ export function mountBottom(flags) {
     }
     on(bar,'pointerenter',e => {
         if (!flags.hover || e.pointerType !== 'mouse') return;
+        // The moving handle can pass under a stationary cursor during collapse.
+        if (!open && dismissed && e.timeStamp - dismissed.time < 250 &&
+            e.clientX === dismissed.x && e.clientY === dismissed.y) return;
         over = true;
         cancelClose();
         if (!open && !e.buttons) {
@@ -113,11 +120,17 @@ export function mountBottom(flags) {
     });
     on(handle,'click',e => {
         e.preventDefault();
-        if (open) hide();
+        if (open) hide(e);
         else {
             tapped = !flags.hover || e.detail === 0 || !over;
             paint(true);
         }
+    });
+    on(bar,'click',e => {
+        if (!open || e.defaultPrevented || !e.target.matches(blankArea)) return;
+        // A drag from the editor or a button may also produce a click on its parent.
+        if (e.detail && blankStart !== e.target) return;
+        hide(e);
     });
     on(bar,'focusin',e => {
         if (e.target !== handle && editing()) paint(true);
@@ -126,8 +139,10 @@ export function mountBottom(flags) {
     on(document,'pointerdown',e => {
         // Don't move the handle out from under a press waiting for its click.
         if (reveal) clearTimeout(reveal);
+        blankStart = null;
         if (!open) return;
         if (bar.contains(e.target) || e.target.closest?.(menuSelector)) {
+            if (e.target.matches(blankArea)) blankStart = e.target;
             pressed = e.pointerId;
             cancelClose();
             return;
