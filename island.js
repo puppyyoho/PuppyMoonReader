@@ -1,4 +1,4 @@
-import { defaultCaption, iconRules } from './icons.js?v=1.1.8';
+import { defaultCaption, iconRules } from './icons.js?v=1.1.9';
 import { priorityCSS } from './compat.js?v=1.1.8';
 
 export function mountIsland() {
