@@ -1,0 +1,11 @@
+{
+  "display_name": "PuppyMoon · 纸月",
+  "loading_order": 70,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "puppyyoho",
+  "version": "1.0.0",
+  "homePage": "https://github.com/puppyyoho/PuppyMoonReader"
+}

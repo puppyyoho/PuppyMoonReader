@@ -1,0 +1,136 @@
+/* Limit overrides to known SillyTavern surfaces. No catch-all resets on message descendants. */
+@layer puppyMoon {
+  #puppymoon-settings {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .6em;
+    width: 100%;
+    margin: .4em 0;
+    padding: .55em;
+    cursor: pointer;
+  }
+
+  /* The theme may put its opaque backdrop on any of these nested boxes. */
+  html.pm-strong.moon-wallpaper-sync-on :is(#sheld, #chat, #form_sheld),
+  html.pm-strong.moon-wallpaper-sync-on #chat > .mes,
+  html.pm-strong.moon-wallpaper-sync-on #chat > .mes :is(.mes_block, .mes_text, .mesAvatarWrapper, .ch_name, .mes_buttons, .extraMesButtons, .mes_bias),
+  html.pm-strong.moon-wallpaper-sync-on #chat > .mes .mes_text > p,
+  html.pm-strong.moon-wallpaper-sync-on #send_form #send_textarea {
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Remove decorative paint, never the pseudo-element content (epigraphs, counters, icons). */
+  html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#send_form,#bg1,#bg2,#bg_custom)::before,
+  html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#send_form,#bg1,#bg2,#bg_custom)::after,
+  html.pm-strong.moon-wallpaper-sync-on #chat :is(.mes,.mes_block,.mes_text,.mesAvatarWrapper)::before,
+  html.pm-strong.moon-wallpaper-sync-on #chat :is(.mes,.mes_block,.mes_text,.mesAvatarWrapper)::after,
+  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)::before,
+  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)::after {
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html.pm-strong.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes {
+    background-image: linear-gradient(var(--moon-reading-paper),var(--moon-reading-paper)) !important;
+  }
+
+  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) {
+    background-color: var(--moon-native-surface) !important;
+    background-image: linear-gradient(var(--moon-native-wash),var(--moon-native-wash)),var(--moon-paper-image,none) !important;
+    background-position: center !important;
+    background-size: cover !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-color: var(--moon-ui-border-color) !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on .drawer-content :is(.inline-drawer,.inline-drawer-content,.inline-drawer-header,.range-block,.range-block-range,.range-block-counter),
+  html.pm-strong.moon-wallpaper-sync-on :is(#extensions_settings,#extensions_settings2,#user-settings-block,#advanced-formatting-controls) {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: var(--moon-ui-border-color) !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup) :is(.text_pole,select,textarea,input[type=text],input[type=number],.menu_button:not(.redWarningBG):not(.active)) {
+    background-color: color-mix(in srgb,var(--moon-native-surface) 85%,transparent) !important;
+    background-image: none !important;
+    border-color: var(--moon-ui-border-color) !important;
+    box-shadow:none !important;
+  }
+  html.pm-strong.moon-wallpaper-sync-on :is(#form_sheld #send_form,#extensionsMenu,#options .options-content,#optionsPopout) {
+    background-color: color-mix(in srgb,var(--moon-composer-bg,var(--moon-native-surface)) 85%,transparent) !important;
+    background-image: none !important;
+    border-color: var(--moon-ui-border-color) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html.pm-strong.moon-body-color-on #chat .mes .mes_text > p,
+  html.pm-strong.moon-body-color-on #chat .mes .mes_text > p > span:not([class]) {
+    color: var(--moon-body-text-color) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html.pm-strong.moon-body-color-on #chat .mes :is(.mes_text,.ch_name,.name_text,.timestamp) {
+    text-shadow: none !important;
+  }
+  html.pm-strong.moon-body-color-on #chat .mes :is(.name_text,.timestamp) {
+    color:var(--moon-body-text-color) !important;
+  }
+  html.pm-strong.moon-quote-color-on #chat .mes_text :is(q,blockquote) > :is(span,p),
+  html.pm-strong.moon-bold-color-on #chat .mes_text :is(b,strong) > span {
+    color:inherit !important;
+    -webkit-text-fill-color:currentColor !important;
+  }
+  html.pm-strong.moon-island-mounted #top-settings-holder > .drawer,
+  html.pm-strong.moon-island-mounted #top-settings-holder > .drawer > .drawer-toggle,
+  html.pm-strong.moon-island-mounted #top-settings-holder::before {
+    background:transparent !important;
+    box-shadow:none !important;
+    backdrop-filter:none !important;
+    border-color:transparent !important;
+  }
+  html.pm-strong.moon-island-mounted #top-settings-holder {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:space-evenly !important;
+    clip-path:none !important;
+    overflow:visible !important;
+    opacity:1 !important;
+    visibility:visible !important;
+  }
+  html.pm-strong.moon-island-mounted #top-settings-holder > .drawer {
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    height:100% !important;
+  }
+  html.pm-strong.moon-island-mounted #top-settings-holder > .drawer > .drawer-toggle {
+    height:100% !important;
+    display:grid !important;
+    place-items:center !important;
+  }
+  html.pm-strong.moon-island-mounted #top-settings-holder::after {
+    content:"" !important;
+    background:var(--moon-top-icon-color,var(--book-nav-color,#4a4d46)) !important;
+    width:28px !important;
+    height:2.5px !important;
+    pointer-events:none !important;
+  }
+  html.pm-strong.moon-island-mounted.moon-body-color-on #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+    color:var(--moon-bar-ink) !important;
+    text-shadow:none !important;
+  }
+  html.pm-still.moon-island-mounted #top-settings-holder::after,
+  html.pm-still.moon-island-mounted #top-settings-holder > .moon-island-surface,
+  html.pm-still.moon-island-mounted #top-settings-holder > .moon-island-surface > span,
+  html.pm-still.moon-island-mounted #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+    transition:none !important;
+    animation:none !important;
+  }
+}
