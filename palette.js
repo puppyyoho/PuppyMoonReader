@@ -1,5 +1,5 @@
 import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.9';
-import { canMix, layered, priorityCSS } from './compat.js?v=1.1.10';
+import { canMix, layered, priorityCSS } from './compat.js?v=1.1.11';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -793,9 +793,12 @@ ${panels} :is(input,textarea)::placeholder { color: var(--moon-native-muted) !im
 ${panels} :is(option,optgroup) { background-color: var(--moon-native-surface) !important; color: var(--moon-native-ink) !important; }
 ${panels} input[type=checkbox]:checked::after { border-color: var(--moon-native-ink) !important; }
 ${panels} :is(input,select,textarea,button,.menu_button):focus-visible { outline: 2px solid var(--moon-native-ink); outline-offset: 1px; }
-html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_textarea { color: var(--moon-send-ink) !important; -webkit-text-fill-color: currentColor !important; }
-html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_textarea::placeholder {
-  color: var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
+/* Tint native hints through the host token. Themes may hide ::placeholder
+   and draw their own prompt on the form, including focus-dependent opacity. */
+html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_textarea {
+  --SmartThemeEmColor: var(--moon-send-ink);
+  color: var(--moon-send-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form {
   --moon-compose-opacity: var(--moon-bottom-opacity,65%);
@@ -810,9 +813,6 @@ html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld:focus-within #send_fo
   html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form {
     background:var(--moon-composer-bg) !important;
   }
-}
-html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form:has(#send_textarea:placeholder-shown)::after {
-  color:var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;
 }
 html.moon-wallpaper-sync-on.moon-body-color-on #form_sheld #send_form :is(#options_button,#extensionsMenuButton,#send_but) {
   color:var(--moon-send-ink) !important; -webkit-text-fill-color:currentColor !important; opacity:1 !important;

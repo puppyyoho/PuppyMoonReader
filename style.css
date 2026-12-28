@@ -136,6 +136,21 @@
     html.pm-bottom-auto #form_sheld#form_sheld {transition:none !important}
   }
 
+  /* Let themes supply the hint. Limit long prompts to the editable area
+     without measuring each frame or changing the placeholder attribute. */
+  html:is(.pm-bottom-auto,.moon-wallpaper-sync-on) #send_form #send_textarea {
+    anchor-name:--pm-editor;
+  }
+  html:is(.pm-bottom-auto,.moon-wallpaper-sync-on) #send_form:has(#send_textarea:placeholder-shown)::after {
+    --pm-prompt-width:calc(100% - 4 * var(--bottomFormBlockSize,36px) - 20px);
+    max-width:var(--pm-prompt-width);
+    max-width:calc(anchor-size(--pm-editor width, var(--pm-prompt-width)) - 10px);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    pointer-events:none;
+  }
+
   /* The theme may put its opaque backdrop on any of these nested boxes. */
   html.pm-strong.moon-wallpaper-sync-on :is(#sheld, #chat, #form_sheld),
   html.pm-strong.moon-wallpaper-sync-on #chat > .mes,
@@ -152,8 +167,8 @@
 
   /* Only clear shell overlays. Message pseudo-elements draw theme artwork,
      including folded corners, dividers and avatar accents. */
-  html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#send_form,#bg1,#bg2,#bg_custom)::before,
-  html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#send_form,#bg1,#bg2,#bg_custom)::after,
+  html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#bg1,#bg2,#bg_custom)::before,
+  html.pm-strong.moon-wallpaper-sync-on :is(#sheld,#chat,#form_sheld,#bg1,#bg2,#bg_custom)::after,
   html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)::before,
   html.pm-strong.moon-wallpaper-sync-on :is(.drawer-content,.popup,.ui-dialog,.modal-content,.dialogue_popup)::after {
     background: none !important;
