@@ -25,7 +25,7 @@ export function mountFallbackSheet() {
     const node = document.createElement('style');
     node.id = 'pm-compat-sheet';
     document.head.append(node);
-    fetch(new URL('./style.css?v=1.1.7', import.meta.url))
+    fetch(new URL('./style.css?v=1.1.8', import.meta.url))
         .then(response => {
             if (!response.ok) throw Error('HTTP ' + response.status);
             return response.text();

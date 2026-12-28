@@ -17,7 +17,8 @@
   }
   html.moon-island-mounted #top-settings-holder[data-pm-icons="theme"][data-pm-sized] > .drawer > .drawer-toggle > .drawer-icon {
     --book-nav-icon-size:min(var(--pm-icon-size),8vw) !important;
-    --book-nav-text-size:min(var(--pm-icon-size),4vw) !important;
+    /* Leave room for the theme's three-character 世界书 label. */
+    --book-nav-text-size:min(var(--pm-icon-size),3.25vw,22px) !important;
     font-size:min(var(--pm-icon-size),8vw) !important;
   }
 
@@ -280,23 +281,10 @@
     border-color:transparent !important;
   }
   html.pm-strong.moon-island-mounted #top-settings-holder {
-    display:flex !important;
-    align-items:center !important;
-    justify-content:space-evenly !important;
     clip-path:none !important;
     overflow:visible !important;
     opacity:1 !important;
     visibility:visible !important;
-  }
-  html.pm-strong.moon-island-mounted #top-settings-holder > .drawer {
-    flex:1 1 0 !important;
-    min-width:0 !important;
-    height:100% !important;
-  }
-  html.pm-strong.moon-island-mounted #top-settings-holder > .drawer > .drawer-toggle {
-    height:100% !important;
-    display:grid !important;
-    place-items:center !important;
   }
   html.pm-strong.moon-island-mounted.moon-body-color-on #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
     color:var(--moon-bar-ink) !important;

@@ -1,5 +1,5 @@
-import { defaultCaption, iconRules } from './icons.js?v=1.1.3';
-import { priorityCSS } from './compat.js?v=1.1.7';
+import { defaultCaption, iconRules } from './icons.js?v=1.1.8';
+import { priorityCSS } from './compat.js?v=1.1.8';
 
 export function mountIsland() {
   // 纸月灵动岛：在固定尺寸的顶栏内独立移动胶囊外观。
@@ -66,7 +66,36 @@ html.${ACTIVE} #top-settings-holder {
   -webkit-backdrop-filter: none !important;
   pointer-events: none !important;
   z-index: 3005 !important;
-
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  gap: 0 !important;
+}
+/* Equal slots for visible drawers, independent of theme glyph widths and the
+   strong color override. Do not override display on hidden drawers. */
+html.${ACTIVE} #top-settings-holder > .drawer {
+  flex: 1 1 0 !important;
+  max-width: none !important;
+}
+html.${ACTIVE} #top-settings-holder > .drawer,
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle,
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  inset: auto !important;
+}
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle,
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+  display: flex !important;
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-indent: 0 !important;
+  transform: none !important;
 }
 
 /* 三块表面相接：中段只伸缩，端盖各自移动，圆角和两端的描边随之保留。 */
@@ -122,11 +151,8 @@ html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle {
   pointer-events: none !important;
 }
 html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
-  height: 100% !important;
-  min-height: 0 !important;
   opacity: 0 !important;
   pointer-events: none !important;
-  transform: none !important;
   transition: none !important;
 }
 

@@ -1,8 +1,8 @@
-import { createPalette } from './palette.js?v=1.1.7';
-import { mountIsland } from './island.js?v=1.1.7';
-import { bindCaption, iconOptions, styles } from './icons.js?v=1.1.3';
+import { createPalette } from './palette.js?v=1.1.8';
+import { mountIsland } from './island.js?v=1.1.8';
+import { bindCaption, iconOptions, styles } from './icons.js?v=1.1.8';
 import { mountBottom } from './bottom.js?v=1.1.7';
-import { mountFallbackSheet } from './compat.js?v=1.1.7';
+import { mountFallbackSheet } from './compat.js?v=1.1.8';
 
 const key = 'PuppyMoonReader';
 

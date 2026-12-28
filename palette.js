@@ -1,5 +1,5 @@
-import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.3';
-import { canMix, layered, priorityCSS } from './compat.js?v=1.1.7';
+import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.8';
+import { canMix, layered, priorityCSS } from './compat.js?v=1.1.8';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
