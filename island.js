@@ -15,6 +15,7 @@ export function mountIsland() {
   host[SINGLETON]?.dispose?.();
   const holder = doc.getElementById('top-settings-holder');
   if (!holder) return;
+  const compact = host.matchMedia('(pointer: coarse), (max-width: 767px)');
   let disposed = false;
   let wasDrawerOpen = false;
   let isExpanded = false;
@@ -233,6 +234,18 @@ html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.fillRight {
   pointer-events: auto !important;
 }
 
+/* Mobile: avoid laying out both large drawers on each height animation frame. */
+@media (pointer: coarse), (max-width: 767px) {
+  html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content {
+    transition: none !important;
+    animation: none !important;
+  }
+  html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle,
+  html.${ACTIVE} #top-settings-holder .inline-drawer-toggle {
+    touch-action: manipulation;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.${ACTIVE} #top-settings-holder > .moon-island-surface,
   html.${ACTIVE} #top-settings-holder > .moon-island-surface > span {
@@ -314,6 +327,43 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
 
   const drawers = [...holder.querySelectorAll(':scope > .drawer > .drawer-content')];
   const hasOpenDrawer = () => drawers.some(d => d.classList.contains('openDrawer') || d.classList.contains('open'));
+  let switchFrame = 0;
+
+  // SillyTavern waits for the outgoing animation if it finds an unpinned
+  // openDrawer. On mobile that animation is off. Close only the previous
+  // native pair and let the original click open and initialize the next one.
+  function prepareSwitch(event) {
+    if (!compact.matches || !isExpanded || event.defaultPrevented || event.button > 0) return;
+    const toggle = event.target.closest?.('.drawer-toggle');
+    if (toggle?.parentElement?.parentElement !== holder || toggle.matches('[aria-disabled="true"],:disabled')) return;
+    const target = toggle.parentElement.querySelector(':scope > .drawer-content.closedDrawer');
+    if (!target || !drawers.includes(target) || target.matches('.openDrawer,.open,.resizing')) return;
+    for (const old of drawers) {
+      if (!old.matches('.openDrawer:not(.pinnedOpen,.resizing)')) continue;
+      const icon = old.parentElement?.querySelector(':scope > .drawer-toggle .openIcon:not(.drawerPinnedOpen)');
+      if (!icon) continue;
+      icon.classList.replace('openIcon','closedIcon');
+      old.classList.replace('openDrawer','closedDrawer');
+      // Mutation observers may run between capture and the native click.
+      if (!switchFrame) switchFrame = host.requestAnimationFrame(() => {
+        switchFrame = 0;
+        if (!disposed && !hasOpenDrawer()) setExpanded(false);
+      });
+    }
+  }
+
+  // Run after the delegated handler. Complete just this header's slide, leaving
+  // jQuery's global animation settings, other panels and toggle callbacks alone.
+  function finishInlineSlide(event) {
+    if (!compact.matches || !holder.contains(event.target)) return;
+    const header = event.target.closest?.('.inline-drawer-toggle');
+    if (!header || event.target.closest('input,textarea,select,.text_pole')) return;
+    const body = header.closest('.inline-drawer')?.querySelector(':scope > .inline-drawer-content');
+    const jq = host.jQuery || host.$;
+    if (!body || body.style.overflow !== 'hidden' || !jq?.fn?.slideToggle) return;
+    const slide = jq(body);
+    if (slide.is(':animated')) slide.stop(false,true);
+  }
 
   function setExpanded(open) {
     if (disposed) return;
@@ -350,7 +400,7 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
     const nowOpen = hasOpenDrawer();
     if (nowOpen !== wasDrawerOpen) {
       wasDrawerOpen = nowOpen;
-      setExpanded(nowOpen);
+      if (nowOpen || !switchFrame) setExpanded(nowOpen);
     }
   });
   for (const drawerContent of drawers) {
@@ -358,6 +408,8 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
   }
 
   trigger.addEventListener('click', onTriggerClick);
+  holder.addEventListener('click', prepareSwitch, true);
+  host.addEventListener('click', finishInlineSlide);
   doc.addEventListener('pointerdown', onOutsidePointer, { capture: true, passive: true });
   doc.addEventListener('keydown', onKeyDown, true);
   doc.documentElement.classList.add(ACTIVE);
@@ -383,6 +435,9 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
     if (disposed) return;
     disposed = true;
     observer.disconnect();
+    if (switchFrame) host.cancelAnimationFrame(switchFrame);
+    holder.removeEventListener('click', prepareSwitch, true);
+    host.removeEventListener('click', finishInlineSlide);
     trigger.removeEventListener('click', onTriggerClick);
     doc.removeEventListener('pointerdown', onOutsidePointer, { capture: true });
     doc.removeEventListener('keydown', onKeyDown, true);
