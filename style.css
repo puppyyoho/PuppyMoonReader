@@ -43,23 +43,51 @@
     z-index:1001 !important;
     background:transparent !important;
     box-shadow:none !important;
+    overflow:visible !important;
+    will-change:auto !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
     border:0 !important;
     opacity:1 !important;
     visibility:visible !important;
     pointer-events:none !important;
     transform:translate3d(0,calc(100% - var(--pm-grip-space)),0) !important;
-    transition:transform 210ms cubic-bezier(.3,0,.25,1) !important;
+    transition:transform 150ms cubic-bezier(.4,0,.65,1) !important;
   }
-  html.pm-bottom-auto #form_sheld::before {content:none !important}
+  html.pm-bottom-auto #form_sheld::before,
+  html.pm-bottom-auto #form_sheld::after {content:none !important}
   html.pm-bottom-auto #form_sheld.pm-bottom-open {
     pointer-events:auto !important;
-    transform:translate3d(0,0,0) !important;
-    transition:transform 245ms cubic-bezier(.2,.8,.2,1) !important;
+    /* Release the containing block for fixed-position extension menus. */
+    transform:none !important;
+    transition:transform 185ms cubic-bezier(.2,.8,.25,1) !important;
   }
   html.pm-bottom-auto #form_sheld #send_form {
     border-radius:16px !important;
     -webkit-backdrop-filter:none !important;
     backdrop-filter:none !important;
+  }
+  /* Decoration and themed placeholders must not intercept native clicks. */
+  html.pm-bottom-auto #form_sheld #send_form::before,
+  html.pm-bottom-auto #form_sheld #send_form::after,
+  html.pm-bottom-auto #form_sheld :is(#extensionsMenuButton,#options_button) :is(i,svg,.icon-svg),
+  html.pm-bottom-auto #form_sheld #nonQRFormItems::before,
+  html.pm-bottom-auto #form_sheld #nonQRFormItems::after {
+    pointer-events:none !important;
+  }
+  html.pm-bottom-auto #form_sheld.pm-bottom-open :is(#send_form,#nonQRFormItems,#leftSendForm,#rightSendForm,#qr--bar) {
+    pointer-events:auto !important;
+  }
+  html.pm-bottom-auto #form_sheld #leftSendForm {
+    position:relative;
+    z-index:2 !important;
+    flex-shrink:0 !important;
+  }
+  html.pm-bottom-auto #form_sheld.pm-bottom-open :is(#options_button,#extensionsMenuButton,#quick-reply-rocket-button) {
+    pointer-events:auto !important;
+    touch-action:manipulation !important;
+    flex-shrink:0 !important;
+    z-index:3 !important;
   }
   html.pm-bottom-auto #form_sheld > #pm-bottom-handle {
     position:absolute !important;
@@ -265,9 +293,9 @@
     text-shadow:none !important;
   }
   html.pm-still.moon-island-mounted #top-settings-holder#top-settings-holder > #moon-island-trigger,
-  html.pm-still.moon-island-mounted #top-settings-holder > .moon-island-surface,
-  html.pm-still.moon-island-mounted #top-settings-holder > .moon-island-surface > span,
-  html.pm-still.moon-island-mounted #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+  html.pm-still.moon-island-mounted #top-settings-holder#top-settings-holder > .moon-island-surface,
+  html.pm-still.moon-island-mounted #top-settings-holder#top-settings-holder > .moon-island-surface > span,
+  html.pm-still.moon-island-mounted #top-settings-holder#top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
     transition:none !important;
     animation:none !important;
   }

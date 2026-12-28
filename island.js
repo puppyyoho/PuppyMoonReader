@@ -1,5 +1,5 @@
 import { defaultCaption, iconRules } from './icons.js?v=1.1.3';
-import { priorityCSS } from './compat.js?v=1.1.3';
+import { priorityCSS } from './compat.js?v=1.1.5';
 
 export function mountIsland() {
   // 纸月灵动岛：在固定尺寸的顶栏内独立移动胶囊外观。
@@ -15,7 +15,6 @@ export function mountIsland() {
   host[SINGLETON]?.dispose?.();
   const holder = doc.getElementById('top-settings-holder');
   if (!holder) return;
-  const compact = host.matchMedia('(pointer: coarse), (max-width: 767px)');
   let disposed = false;
   let wasDrawerOpen = false;
   let isExpanded = false;
@@ -81,8 +80,7 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface {
 }
 html.${ACTIVE} #top-settings-holder > .moon-island-surface,
 html.${ACTIVE} #top-settings-holder > .moon-island-surface > span {
-  transition: transform 210ms cubic-bezier(.35, 0, .22, 1);
-  /* Only transforms animate; no persistent compositor hint. */
+  transition: none !important;
 }
 html.${ACTIVE} .moon-island-surface > span {
   position: absolute;
@@ -129,7 +127,7 @@ html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: none !important;
-  transition: opacity 95ms ease, color .16s ease !important;
+  transition: none !important;
 }
 
 /* 题字使用真实按钮，透明热区向下延伸，避开正文的点击区域。 */
@@ -159,7 +157,7 @@ html.${ACTIVE} #top-settings-holder > #${TRIGGER_ID} {
   border: 0 !important;
   border-radius: 999px !important;
   background: transparent !important;
-  transition: opacity 125ms ease 65ms, visibility 0s 65ms !important;
+  transition: none !important;
   box-shadow: none !important;
   cursor: pointer !important;
   pointer-events: auto !important;
@@ -185,7 +183,7 @@ html.${ACTIVE} #top-settings-holder.${EXPANDED} {
 html.${ACTIVE} #top-settings-holder.${EXPANDED} > .moon-island-surface,
 html.${ACTIVE} #top-settings-holder.${EXPANDED} > .moon-island-surface > span {
   transform: none;
-  transition: transform 240ms cubic-bezier(.22, .82, .25, 1);
+  transition: transform 240ms cubic-bezier(.22, .82, .25, 1) !important;
 }
 /* 胶囊留白仍接收点按，交互状态只作用于表面及原生按钮。 */
 html.${ACTIVE} #top-settings-holder.${EXPANDED} > .moon-island-surface {
@@ -203,7 +201,7 @@ html.${ACTIVE} #top-settings-holder.${EXPANDED} > .drawer > .drawer-toggle > .dr
 }
 html.${ACTIVE} #top-settings-holder.${EXPANDED} > .drawer > .drawer-toggle > .drawer-icon {
   opacity: 1 !important;
-  transition: opacity 140ms ease, color .16s ease !important;
+  transition: opacity 140ms ease !important;
 }
 
 /* 首次注入不执行过渡动画 */
@@ -234,16 +232,15 @@ html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.fillRight {
   pointer-events: auto !important;
 }
 
-/* Mobile: avoid laying out both large drawers on each height animation frame. */
-@media (pointer: coarse), (max-width: 767px) {
-  html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content {
-    transition: none !important;
-    animation: none !important;
-  }
-  html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle,
-  html.${ACTIVE} #top-settings-holder .inline-drawer-toggle {
-    touch-action: manipulation;
-  }
+/* Only the island's entrance animates. Keep native drawers instant at every width. */
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content,
+html.${ACTIVE} #top-settings-holder .inline-drawer-content {
+  transition: none !important;
+  animation: none !important;
+}
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle,
+html.${ACTIVE} #top-settings-holder .inline-drawer-toggle {
+  touch-action: manipulation;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -251,10 +248,10 @@ html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.fillRight {
   html.${ACTIVE} #top-settings-holder > .moon-island-surface > span {
     will-change: auto;
   }
-  html.${ACTIVE} #top-settings-holder > .moon-island-surface,
-html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
+  html.${ACTIVE} #top-settings-holder#top-settings-holder > .moon-island-surface,
+  html.${ACTIVE} #top-settings-holder#top-settings-holder > .moon-island-surface > span,
   html.${ACTIVE} #top-settings-holder#top-settings-holder > #${TRIGGER_ID},
-  html.${ACTIVE} #top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+  html.${ACTIVE} #top-settings-holder#top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
     transition: none !important;
   }
 }
@@ -330,10 +327,10 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
   let switchFrame = 0;
 
   // SillyTavern waits for the outgoing animation if it finds an unpinned
-  // openDrawer. On mobile that animation is off. Close only the previous
+  // openDrawer. With the animation off, close only the previous
   // native pair and let the original click open and initialize the next one.
   function prepareSwitch(event) {
-    if (!compact.matches || !isExpanded || event.defaultPrevented || event.button > 0) return;
+    if (!isExpanded || event.defaultPrevented || event.button > 0) return;
     const toggle = event.target.closest?.('.drawer-toggle');
     if (toggle?.parentElement?.parentElement !== holder || toggle.matches('[aria-disabled="true"],:disabled')) return;
     const target = toggle.parentElement.querySelector(':scope > .drawer-content.closedDrawer');
@@ -355,7 +352,7 @@ html.${ACTIVE} #top-settings-holder > .moon-island-surface > span,
   // Run after the delegated handler. Complete just this header's slide, leaving
   // jQuery's global animation settings, other panels and toggle callbacks alone.
   function finishInlineSlide(event) {
-    if (!compact.matches || !holder.contains(event.target)) return;
+    if (!holder.contains(event.target)) return;
     const header = event.target.closest?.('.inline-drawer-toggle');
     if (!header || event.target.closest('input,textarea,select,.text_pole')) return;
     const body = header.closest('.inline-drawer')?.querySelector(':scope > .inline-drawer-content');

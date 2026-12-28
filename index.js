@@ -1,8 +1,8 @@
-import { createPalette } from './palette.js?v=1.1.3';
-import { mountIsland } from './island.js?v=1.1.4';
+import { createPalette } from './palette.js?v=1.1.5';
+import { mountIsland } from './island.js?v=1.1.5';
 import { bindCaption, iconOptions, styles } from './icons.js?v=1.1.3';
-import { mountBottom } from './bottom.js';
-import { mountFallbackSheet } from './compat.js?v=1.1.3';
+import { mountBottom } from './bottom.js?v=1.1.5';
+import { mountFallbackSheet } from './compat.js?v=1.1.5';
 
 const key = 'PuppyMoonReader';
 
@@ -100,6 +100,7 @@ function start() {
             if (document.activeElement !== caption) caption.value = value;
             island?.setCaption(value);
         } else sync();
+        if (name === 'hover') bottom?.syncHover();
         ctx.saveSettingsDebounced();
     }
     function dispose() {

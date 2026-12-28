@@ -10,97 +10,155 @@ export function mountBottom(flags) {
     const controller = new AbortController();
     const on = (node, type, fn, capture = false) =>
         node.addEventListener(type, fn, { capture, signal: controller.signal });
-    const menuSelector = '#extensionsMenu, #options, #optionsPopout, #qr-assistant';
-    let open = false, over = false, tapped = false, delay = 0;
-    let menus = [];
+    const menuIds = ['extensionsMenu', 'options', 'optionsPopout', 'qr-assistant', 'quick-reply-menu'];
+    const menuSelector = menuIds.map(id => '#' + id).join(',');
+    const hasFocusVisible = CSS.supports('selector(:focus-visible)');
+    let open = false, over = false, tapped = false, pressed = null;
+    let reveal = 0, close = 0;
+
     function editing() {
-        return bar.contains(document.activeElement) && document.activeElement !== handle;
+        const el = document.activeElement;
+        return bar.contains(el) && el !== handle && (el.isContentEditable ||
+            el.matches('textarea,select,input:not([type=button],[type=submit],[type=checkbox],[type=radio])') ||
+            (hasFocusVisible && el.tabIndex >= 0 && el.matches(':focus-visible')));
     }
-    function menuOpen() {
-        if (bar.querySelector(':is(#options_button,#extensionsMenuButton)[aria-expanded="true"]')) return true;
-        return menus.some(node => node.isConnected && !node.hidden &&
-            node.getAttribute('aria-hidden') !== 'true' &&
-            (node.id !== 'qr-assistant' || node.classList.contains('visible')) &&
-            node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+
+    function visible(node) {
+        if (!node || node.hidden || node.getAttribute('aria-hidden') === 'true') return false;
+        if (node.id === 'qr-assistant' && !node.classList.contains('visible')) return false;
+        if (!node.getClientRects().length) return false;
+        const style = getComputedStyle(node);
+        return style.visibility !== 'hidden' && style.opacity !== '0';
+    }
+
+    // Resolve menus only when about to fold. QR can create or replace its popup
+    // after the button click. An always-visible inline QR bar is not a popup.
+    let watched = null;
+    const observer = new MutationObserver(records => {
+        if (!watched?.isConnected || records.some(r => r.type === 'attributes')) release();
+    });
+    function stopWatching() {
+        observer.disconnect();
+        watched = null;
+    }
+    function activeMenu() {
+        for (const id of menuIds) {
+            const node = document.getElementById(id);
+            if (visible(node)) return node;
+        }
+        return null;
+    }
+    function holdMenu(node) {
+        if (watched === node) return;
+        stopWatching();
+        watched = node;
+        observer.observe(node, {
+            attributes:true, attributeFilter:['hidden','class','style','aria-hidden']
+        });
+        // Some assistants remove the popup outright, without changing its class.
+        observer.observe(node.parentNode, {childList:true});
+    }
+    function cancelClose() {
+        clearTimeout(close);
+        close = 0;
+        stopWatching();
     }
     function paint(next) {
-        clearTimeout(delay);
+        clearTimeout(reveal);
+        cancelClose();
         open = next;
-        if (!open) { observer.disconnect(); menus = []; }
         bar.classList.toggle('pm-bottom-open', open);
         handle.setAttribute('aria-expanded', String(open));
         handle.setAttribute('aria-label', open ? '收起输入栏' : '展开输入栏');
     }
+    function busy() {
+        return !open || over || tapped || pressed !== null || editing();
+    }
     function release() {
-        clearTimeout(delay);
-        if (!open || over || tapped || editing()) return;
-        delay = setTimeout(() => {
-            if (!over && !tapped && !editing() && !menuOpen()) paint(false);
-        }, 230);
-    }
-    // Watch only menu visibility while expanded, including menus created on first click.
-    const observer = new MutationObserver(release);
-    function bindMenus() {
-        observer.disconnect();
-        menus = [...document.querySelectorAll(menuSelector)];
-        for (const node of menus) observer.observe(node, {
-            attributes:true, attributeFilter:['hidden','class','style','aria-hidden']
-        });
-        for (const node of bar.querySelectorAll('#options_button,#extensionsMenuButton')) {
-            observer.observe(node, {attributes:true, attributeFilter:['aria-expanded']});
-        }
-    }
-    function show() {
-        if (!open) bindMenus();
-        paint(true);
+        if (close || busy()) return;
+        close = setTimeout(() => {
+            close = 0;
+            if (busy()) return;
+            const menu = activeMenu();
+            if (menu) holdMenu(menu);
+            else paint(false);
+        }, 175);
     }
     function hide() {
         tapped = over = false;
+        pressed = null;
         if (editing()) document.activeElement.blur();
         paint(false);
+    }
+    function syncHover() {
+        clearTimeout(reveal);
+        over = flags.hover && bar.matches(':hover');
+        if (over) cancelClose();
+        else release();
     }
     on(bar,'pointerenter',e => {
         if (!flags.hover || e.pointerType !== 'mouse') return;
         over = true;
-        if (open) clearTimeout(delay);
-        else delay = setTimeout(() => { if (flags.hover && over) show(); }, 85);
+        cancelClose();
+        if (!open && !e.buttons) {
+            clearTimeout(reveal);
+            reveal = setTimeout(() => { if (flags.hover && over) paint(true); }, 60);
+        }
     });
     on(bar,'pointerleave',e => {
         if (e.pointerType !== 'mouse') return;
+        clearTimeout(reveal);
         over = false;
         release();
     });
     on(handle,'click',e => {
         e.preventDefault();
         if (open) hide();
-        else { tapped = !flags.hover || e.detail === 0 || !over; show(); }
-    });
-    on(bar,'focusin',e => {
-        if (e.target !== handle) show();
-    });
-    on(bar,'focusout',release);
-    on(bar,'click',e => {
-        if (e.target.closest('#options_button,#extensionsMenuButton')) {
-            queueMicrotask(() => { if (open && !controller.signal.aborted) bindMenus(); });
+        else {
+            tapped = !flags.hover || e.detail === 0 || !over;
+            paint(true);
         }
     });
+    on(bar,'focusin',e => {
+        if (e.target !== handle && editing()) paint(true);
+    });
+    on(bar,'focusout',release);
     on(document,'pointerdown',e => {
-        if (!open || bar.contains(e.target) || e.target.closest(menuSelector)) return;
+        // Don't move the handle out from under a press waiting for its click.
+        if (reveal) clearTimeout(reveal);
+        if (!open) return;
+        if (bar.contains(e.target) || e.target.closest?.(menuSelector)) {
+            pressed = e.pointerId;
+            cancelClose();
+            return;
+        }
         tapped = over = false;
         release();
     },true);
+    function endPress(e) {
+        if (e.pointerId !== pressed) return;
+        pressed = null;
+        release();
+    }
+    on(document,'pointerup',endPress,true);
+    on(document,'pointercancel',endPress,true);
+    on(window,'blur',() => {
+        clearTimeout(reveal);
+        pressed = null;
+        over = false;
+        release();
+    });
     on(document,'keydown',e => {
         if (open && e.key === 'Escape' && !e.isComposing && !e.defaultPrevented &&
-            !document.querySelector('dialog[open]') && !menuOpen()) hide();
+            !document.querySelector('dialog[open]') && !activeMenu()) hide();
     });
     bar.prepend(handle);
     root.classList.add('pm-bottom-auto');
-    paint(false);
-    if (editing()) show();
-    return {dispose() {
+    paint(editing());
+    return {syncHover, dispose() {
         controller.abort();
-        clearTimeout(delay);
-        observer.disconnect();
+        clearTimeout(reveal);
+        cancelClose();
         handle.remove();
         bar.classList.remove('pm-bottom-open');
         root.classList.remove('pm-bottom-auto');
