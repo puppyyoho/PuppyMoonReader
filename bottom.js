@@ -1,5 +1,5 @@
 // Keep SillyTavern's actual composer, its focus and native event handlers intact.
-export function mountBottom(flags) {
+export function mountBottom(flags, ctx) {
     const bar = document.getElementById('form_sheld');
     if (!bar || !bar.querySelector('#send_form')) return null;
     const root = document.documentElement;
@@ -18,6 +18,9 @@ export function mountBottom(flags) {
     let open = false, over = false, tapped = false, pressed = null;
     let blankStart = null, dismissed = null;
     let reveal = 0, close = 0;
+    let sendFrame = 0, sentUntil = 0;
+    const events = ctx.eventTypes ?? ctx.event_types;
+    const sentEvent = events?.MESSAGE_SENT ?? events?.USER_MESSAGE_RENDERED;
 
     function editing() {
         const el = document.activeElement;
@@ -94,6 +97,25 @@ export function mountBottom(flags) {
         if (editing()) document.activeElement.blur();
         paint(false);
     }
+    // Wait for the native send handler to clear/refocus the editor. Never
+    // infer a send from an Enter press, an empty textarea or a button click.
+    function onSent(id) {
+        if (!open || sendFrame) return;
+        const chat = ctx.chat;
+        const message = chat?.[id];
+        if (message && (!message.is_user || message.is_system || Number(id) !== chat.length - 1)) return;
+        sendFrame = requestAnimationFrame(() => {
+            sendFrame = 0;
+            if (!open || bar.querySelector('#send_textarea')?.value) return;
+            sentUntil = performance.now() + 200;
+            hide();
+        });
+    }
+    function resumeInput() {
+        if (sendFrame) cancelAnimationFrame(sendFrame);
+        sendFrame = sentUntil = 0;
+    }
+    if (sentEvent) ctx.eventSource?.on(sentEvent, onSent);
     function syncHover() {
         clearTimeout(reveal);
         over = flags.hover && bar.matches(':hover');
@@ -102,6 +124,7 @@ export function mountBottom(flags) {
     }
     on(bar,'pointerenter',e => {
         if (!flags.hover || e.pointerType !== 'mouse') return;
+        if (!open && performance.now() < sentUntil) return;
         // The moving handle can pass under a stationary cursor during collapse.
         if (!open && dismissed && e.timeStamp - dismissed.time < 250 &&
             e.clientX === dismissed.x && e.clientY === dismissed.y) return;
@@ -133,10 +156,15 @@ export function mountBottom(flags) {
         hide(e);
     });
     on(bar,'focusin',e => {
+        if (!open && e.target.id === 'send_textarea' && !e.target.value && performance.now() < sentUntil) {
+            e.target.blur();
+            return;
+        }
         if (e.target !== handle && editing()) paint(true);
     });
     on(bar,'focusout',release);
     on(document,'pointerdown',e => {
+        resumeInput();
         // Don't move the handle out from under a press waiting for its click.
         if (reveal) clearTimeout(reveal);
         blankStart = null;
@@ -163,6 +191,8 @@ export function mountBottom(flags) {
         over = false;
         release();
     });
+    // Capture before Enter handlers that emit MESSAGE_SENT synchronously.
+    on(document,'keydown',resumeInput,true);
     on(document,'keydown',e => {
         if (open && e.key === 'Escape' && !e.isComposing && !e.defaultPrevented &&
             !document.querySelector('dialog[open]') && !activeMenu()) hide();
@@ -172,6 +202,8 @@ export function mountBottom(flags) {
     paint(editing());
     return {syncHover, dispose() {
         controller.abort();
+        if (sentEvent) ctx.eventSource?.removeListener(sentEvent, onSent);
+        resumeInput();
         clearTimeout(reveal);
         cancelClose();
         handle.remove();

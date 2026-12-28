@@ -25,6 +25,12 @@
   html.pm-bottom-auto {
     --pm-grip-space: calc(32px + env(safe-area-inset-bottom,0px));
   }
+  /* The translated composer adds scrollable overflow to the native shell.
+     Keep scrolling in #chat so a closed, inert toolbar cannot scroll into view. */
+  html.pm-bottom-auto #sheld {
+    overflow:hidden !important;
+    overflow:clip !important;
+  }
   html.pm-bottom-auto #sheld > #chat {
     flex:1 1 auto !important;
     height:100% !important;
@@ -68,6 +74,10 @@
     backdrop-filter:none !important;
   }
   /* Decoration and themed placeholders must not intercept native clicks. */
+  html.pm-bottom-auto #sheld::before,
+  html.pm-bottom-auto #sheld::after,
+  html.pm-bottom-auto #form_sheld :is(#leftSendForm,#rightSendForm)::before,
+  html.pm-bottom-auto #form_sheld :is(#leftSendForm,#rightSendForm)::after,
   html.pm-bottom-auto #form_sheld #send_form::before,
   html.pm-bottom-auto #form_sheld #send_form::after,
   html.pm-bottom-auto #form_sheld :is(#extensionsMenuButton,#options_button) :is(i,svg,.icon-svg),

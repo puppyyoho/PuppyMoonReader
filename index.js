@@ -1,8 +1,8 @@
-import { createPalette } from './palette.js?v=1.1.5';
-import { mountIsland } from './island.js?v=1.1.5';
+import { createPalette } from './palette.js?v=1.1.7';
+import { mountIsland } from './island.js?v=1.1.7';
 import { bindCaption, iconOptions, styles } from './icons.js?v=1.1.3';
-import { mountBottom } from './bottom.js?v=1.1.6';
-import { mountFallbackSheet } from './compat.js?v=1.1.5';
+import { mountBottom } from './bottom.js?v=1.1.7';
+import { mountFallbackSheet } from './compat.js?v=1.1.7';
 
 const key = 'PuppyMoonReader';
 
@@ -90,7 +90,7 @@ function start() {
         if (!flags.island && island) { island.dispose(); island = null; }
         island?.setIcons(flags.icons, flags.size);
         island?.setCaption(flags.caption);
-        if (flags.bottom && !bottom) bottom=mountBottom(flags);
+        if (flags.bottom && !bottom) bottom=mountBottom(flags, ctx);
         if (!flags.bottom && bottom) { bottom.dispose(); bottom=null; }
     }
     function change(name, value) {
