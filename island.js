@@ -1,5 +1,5 @@
 import { defaultCaption, iconRules } from './icons.js?v=1.1.9';
-import { priorityCSS } from './compat.js?v=1.1.11';
+import { priorityCSS } from './compat.js?v=1.2.0';
 
 export function mountIsland() {
   // 纸月灵动岛：在固定尺寸的顶栏内独立移动胶囊外观。
@@ -23,6 +23,10 @@ export function mountIsland() {
 /* 设置抽屉与预设编辑窗分属两个层叠上下文，编辑窗应在抽屉上方。 */
 html.${ACTIVE} {
   --moon-island-open-layer: 4005;
+  --pm-safe-top: var(--tt-inset-top, env(safe-area-inset-top, 0px));
+  --pm-safe-bottom: var(--tt-viewport-bottom-inset, var(--tt-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  --pm-safe-side: max(var(--tt-inset-left, env(safe-area-inset-left, 0px)), var(--tt-inset-right, env(safe-area-inset-right, 0px)));
+  --pm-bar-width: calc(100vw - 16px - 2 * var(--pm-safe-side));
 }
 html.${ACTIVE} :is(#completion_prompt_manager_popup, #openai_prompt_manager_popup) {
   z-index: calc(var(--moon-island-open-layer) + 1) !important;
@@ -35,8 +39,14 @@ html.${ACTIVE} body:not(.waifuMode) #sheld {
   top: 0 !important;
   height: 100vh !important;
   max-height: 100vh !important;
-  height: 100dvh !important;
-  max-height: 100dvh !important;
+  height: var(--doc-height, 100vh) !important;
+  max-height: var(--doc-height, 100vh) !important;
+}
+@supports (height: 100dvh) {
+  html.${ACTIVE} body:not(.waifuMode) #sheld {
+    height: min(100dvh, var(--doc-height, 100dvh)) !important;
+    max-height: min(100dvh, var(--doc-height, 100dvh)) !important;
+  }
 }
 html.${ACTIVE} body:not(.waifuMode) #chat {
   max-height: calc(100vh - var(--bottomFormBlockSize)) !important;
@@ -46,13 +56,13 @@ html.${ACTIVE} body:not(.waifuMode) #chat {
 /* 固定原生栏的位置，抽屉始终相对视口居中。 */
 html.${ACTIVE} #top-settings-holder {
   position: fixed !important;
-  top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
+  top: calc(var(--pm-safe-top) + 6px) !important;
   left: 0 !important;
   right: 0 !important;
   margin: 0 auto !important;
   transform: none !important;
-  width: min(720px, calc(100vw - 16px)) !important;
-  max-width: calc(100vw - 16px) !important;
+  width: min(720px, var(--pm-bar-width)) !important;
+  max-width: var(--pm-bar-width) !important;
   height: 40px !important;
   min-height: 40px !important;
   padding: 0 4px !important;
@@ -243,22 +253,31 @@ html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content,
 html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.fillLeft,
 html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.fillRight {
   position: fixed !important;
-  top: calc(env(safe-area-inset-top, 0px) + 52px) !important;
+  top: calc(var(--pm-safe-top) + 52px) !important;
   left: 0 !important;
   right: 0 !important;
   margin-left: auto !important;
   margin-right: auto !important;
   transform: none !important;
-  width: min(720px, calc(100vw - 16px)) !important;
-  max-width: calc(100vw - 16px) !important;
-  max-height: calc(100vh - env(safe-area-inset-top, 0px) - 60px) !important;
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 60px) !important;
+  width: min(720px, var(--pm-bar-width)) !important;
+  max-width: var(--pm-bar-width) !important;
+  max-height: calc(var(--doc-height, 100vh) - var(--pm-safe-top) - var(--pm-safe-bottom) - 60px) !important;
+  max-height: calc(min(100dvh, var(--doc-height, 100dvh)) - var(--pm-safe-top) - var(--pm-safe-bottom) - 60px) !important;
   box-sizing: border-box !important;
   border-radius: 16px !important;
   pointer-events: auto !important;
 }
 
 /* Only the island's entrance animates. Keep native drawers instant at every width. */
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.closedDrawer:not(.openDrawer,.open) {
+  pointer-events: none !important;
+}
+html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content.openDrawer {
+  translate: none !important;
+  clip-path: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
 html.${ACTIVE} #top-settings-holder > .drawer > .drawer-content,
 html.${ACTIVE} #top-settings-holder .inline-drawer-content {
   transition: none !important;
@@ -348,7 +367,7 @@ html.${ACTIVE} #top-settings-holder .inline-drawer-toggle {
   }
   setCaption();
 
-  const drawers = [...holder.querySelectorAll(':scope > .drawer > .drawer-content')];
+  let drawers = [];
   const hasOpenDrawer = () => drawers.some(d => d.classList.contains('openDrawer') || d.classList.contains('open'));
   let switchFrame = 0;
 
@@ -413,22 +432,27 @@ html.${ACTIVE} #top-settings-holder .inline-drawer-toggle {
     if (e.key === 'Escape' && isExpanded && !hasOpenDrawer()) setExpanded(false);
   }
 
-  wasDrawerOpen = hasOpenDrawer();
-  isExpanded = !wasDrawerOpen; // 强制首次同步
-  setExpanded(wasDrawerOpen);
 
-  // 性能优化：仅精准监听 9 个顶层 .drawer-content 本身的 class 变化，绝不使用 subtree: true 监听内部成千上万个预设/正则节点！
-  const observer = new host.MutationObserver(() => {
+  // Rebind only when a host adds or replaces a top-level drawer.
+  const observer = new host.MutationObserver(records => {
     if (disposed) return;
+    if (records.some(record => record.type === 'childList')) bindDrawers();
     const nowOpen = hasOpenDrawer();
     if (nowOpen !== wasDrawerOpen) {
       wasDrawerOpen = nowOpen;
       if (nowOpen || !switchFrame) setExpanded(nowOpen);
     }
   });
-  for (const drawerContent of drawers) {
-    observer.observe(drawerContent, { attributes: true, attributeFilter: ['class'] });
+  function bindDrawers() {
+    observer.disconnect();
+    drawers = [...holder.querySelectorAll(':scope > .drawer > .drawer-content')];
+    observer.observe(holder, {childList:true});
+    for (const content of drawers) observer.observe(content, {attributeFilter:['class']});
   }
+  bindDrawers();
+  wasDrawerOpen = hasOpenDrawer();
+  isExpanded = !wasDrawerOpen;
+  setExpanded(wasDrawerOpen);
 
   trigger.addEventListener('click', onTriggerClick);
   holder.addEventListener('click', prepareSwitch, true);

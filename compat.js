@@ -1,3 +1,16 @@
+// Both forks support the SillyTavern API. Resolve it at use time because
+// hosts can install aliases late and getContext() returns a chat snapshot.
+export function getHostContext() {
+    for (const name of ['SillyTavern', 'Luker', 'TauriTavern', 'st']) {
+        try {
+            const ctx = window[name]?.getContext?.();
+            if (ctx?.extensionSettings && typeof ctx.saveSettingsDebounced === 'function') return ctx;
+        } catch {
+            // The module behind this alias may still be initializing.
+        }
+    }
+}
+
 // Measure the page's actual CSS cascade once. A WebView can parse JS modules
 // and show the shadow dialog while ignoring every rule inside @layer.
 function supportsLayers() {
@@ -25,7 +38,7 @@ export function mountFallbackSheet() {
     const node = document.createElement('style');
     node.id = 'pm-compat-sheet';
     document.head.append(node);
-    fetch(new URL('./style.css?v=1.1.11', import.meta.url))
+    fetch(new URL('./style.css?v=1.2.0', import.meta.url))
         .then(response => {
             if (!response.ok) throw Error('HTTP ' + response.status);
             return response.text();

@@ -1,5 +1,5 @@
 // Keep SillyTavern's actual composer, its focus and native event handlers intact.
-export function mountBottom(flags, ctx) {
+export function mountBottom(flags, ctx, getContext) {
     const bar = document.getElementById('form_sheld');
     if (!bar || !bar.querySelector('#send_form')) return null;
     const root = document.documentElement;
@@ -77,8 +77,25 @@ export function mountBottom(flags, ctx) {
         handle.setAttribute('aria-expanded', String(open));
         handle.setAttribute('aria-label', open ? '收起输入栏' : '展开输入栏');
     }
+    // Luker search and the native multi-delete controls share the composer.
+    // They must remain reachable even after keyboard focus returns to chat.
+    const tools = [...bar.querySelectorAll('#current_chat_tools_panel,#dialogue_del_mes')];
+    let toolsOpen = false;
+    function syncTools() {
+        const active = tools.some(el => !el.hidden && el.getAttribute('aria-hidden') !== 'true' &&
+            !el.classList.contains('displayNone') && getComputedStyle(el).display !== 'none');
+        if (active === toolsOpen) return;
+        toolsOpen = active;
+        handle.disabled = active;
+        if (active) {
+            tapped = false;
+            paint(true);
+        } else release();
+    }
+    const toolsObserver = new MutationObserver(syncTools);
+    for (const el of tools) toolsObserver.observe(el, {attributeFilter:['class','style','hidden','aria-hidden']});
     function busy() {
-        return !open || over || tapped || pressed !== null || editing();
+        return !open || toolsOpen || over || tapped || pressed !== null || editing();
     }
     function release() {
         if (close || busy()) return;
@@ -91,6 +108,7 @@ export function mountBottom(flags, ctx) {
         }, 175);
     }
     function hide(click) {
+        if (toolsOpen) return;
         dismissed = click ? {x:click.clientX, y:click.clientY, time:click.timeStamp} : null;
         tapped = over = false;
         pressed = null;
@@ -101,7 +119,7 @@ export function mountBottom(flags, ctx) {
     // infer a send from an Enter press, an empty textarea or a button click.
     function onSent(id) {
         if (!open || sendFrame) return;
-        const chat = ctx.chat;
+        const chat = getContext?.()?.chat ?? ctx.chat;
         const message = chat?.[id];
         if (message && (!message.is_user || message.is_system || Number(id) !== chat.length - 1)) return;
         sendFrame = requestAnimationFrame(() => {
@@ -242,7 +260,9 @@ export function mountBottom(flags, ctx) {
     bar.prepend(handle);
     root.classList.add('pm-bottom-auto');
     paint(editing());
+    syncTools();
     return {syncHover, dispose() {
+        toolsObserver.disconnect();
         controller.abort();
         if (sentEvent) ctx.eventSource?.removeListener(sentEvent, onSent);
         resumeInput();

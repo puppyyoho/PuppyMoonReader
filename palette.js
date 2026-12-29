@@ -1,5 +1,5 @@
 import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.9';
-import { canMix, layered, priorityCSS } from './compat.js?v=1.1.11';
+import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.2.0';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -276,9 +276,10 @@ export function createPalette(flags, change) {
   // A theme can hide the wallpaper selected by SillyTavern behind an important gradient.
   // Mirror only explicit inline URLs. Never feed the computed override back into detection.
   let wallpaperStyle = null;
+  const oledActive = () => doc.documentElement.classList.contains('tt-oled-background');
   function syncWallpaperSource() {
     const rules=[];
-    if (enabled && flags.strong) {
+    if (enabled && flags.strong && !oledActive()) {
       for (const id of ['bg_custom','bg2','bg1']) {
         const layer=doc.getElementById(id);
         const url=parseUrl(layer?.style.backgroundImage);
@@ -296,6 +297,7 @@ export function createPalette(flags, change) {
     if (wallpaperStyle.textContent!==css) wallpaperStyle.textContent=css;
   }
   function wallpaperElement() {
+    if (oledActive()) return null;
     for (const id of ['bg_custom', 'bg2', 'bg1']) {
       const target = doc?.getElementById(id);
       if (!target) continue;
@@ -573,6 +575,7 @@ export function createPalette(flags, change) {
 
 
   function themeFallback() {
+    if (oledActive()) return [0, 0, 0];
     const root = host.getComputedStyle(doc.documentElement);
     const text = root.getPropertyValue('--SmartThemeBlurTintColor').trim();
     const match = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(text);
@@ -642,13 +645,13 @@ html.moon-wallpaper-sync-on.moon-typo-custom-on #chat .mes .mes_text {
 
 
 /* 整条消息共用一层纸面。头像、题记和正文之间的留白也属于这张纸。 */
-html.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes {
+html.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes:not(.selected,.chat_tools_match_found,.chat_tools_match_active) {
   background-image: linear-gradient(var(--moon-reading-paper), var(--moon-reading-paper)) !important;
   background-clip: padding-box !important;
   border-radius: 10px !important;
 }
 @media (max-width: 767px) {
-  html.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes { border-radius: 8px !important; }
+  html.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes:not(.selected,.chat_tools_match_found,.chat_tools_match_active) { border-radius: 8px !important; }
 }
 html.moon-body-color-on, html.moon-body-color-on body {
   --SmartThemeBodyColor: var(--moon-body-text-color) !important;
@@ -1306,7 +1309,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (prefs.blur > 0 && image) await updatePanelBlurOnly(image);
     if (isStale()) return;
     const memTag = restored ? ' · 已恢复此壁纸的纸面外观' : '';
-    status(!url ? '尚未检测到壁纸，已沿用纸色或主题。' : canSample ?
+    status(oledActive() ? 'TT 纯黑背景已启用，退出后自动恢复壁纸取色。' :
+      !url ? '尚未检测到壁纸，已沿用纸色或主题。' : canSample ?
       '壁纸已显示 · 已提取壁纸颜色' + memTag : '当前壁纸取色受限，可手动选择纸色与字色。');
   }
 
@@ -1323,12 +1327,14 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     for (const node of nodes) watcher.observe(node, {attributes:true, attributeFilter:['style','class','id']});
   }
 
+  let lastOLED;
   function checkWallpaper() {
     if (!enabled || disposed || doc.hidden) return;
     bindWallpaperNodes();
     syncWallpaperSource();
     const node = wallpaperElement();
-    const layerChanged = node !== visibleLayer;
+    const layerChanged = node !== visibleLayer || lastOLED !== oledActive();
+    lastOLED = oledActive();
     visibleLayer = node;
     const message = doc.querySelector('#chat .mes');
     const chatChanged = chatMessage !== message;
@@ -1357,7 +1363,13 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     host.addEventListener('focus', checkWallpaper);
     doc.addEventListener('visibilitychange', checkWallpaper);
     watcher = new host.MutationObserver(requestWallpaperCheck);
-    const ctx = host.SillyTavern.getContext();
+    lastOLED = oledActive();
+    const oledObserver = new host.MutationObserver(() => {
+      if (lastOLED !== oledActive()) checkWallpaper();
+    });
+    oledObserver.observe(doc.documentElement, {attributeFilter:['class']});
+    wallpaperListeners.push(() => oledObserver.disconnect());
+    const ctx = getHostContext();
     const events = ctx.eventTypes ?? ctx.event_types;
     for (const name of ['BACKGROUND_CHANGED','CHAT_CHANGED','THEME_UPDATED']) {
       const event = events?.[name];
@@ -1485,7 +1497,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const locked = COLOR_TABS.filter(([key])=>prefs[key]).map(([,label])=>label);
     const automatic = prefs.textMode === 'wallpaper';
     let followInfo = !enabled ? '壁纸同步已关闭' : !automatic ? '使用纸色或主题字色' :
-      !canSample ? '尚未取得壁纸颜色' : '跟图 '+(COLOR_TABS.length-locked.length)+'/'+COLOR_TABS.length;
+      oledActive() ? 'TT 纯黑背景' : !canSample ? '尚未取得壁纸颜色' : '跟图 '+(COLOR_TABS.length-locked.length)+'/'+COLOR_TABS.length;
     if (locked.length) followInfo += ' · 已锁定'+locked.join('、');
     shadow.getElementById('moon-follow-summary').textContent = followInfo;
     shadow.getElementById('moon-follow-all').hidden = automatic && !locked.length;
@@ -2332,7 +2344,7 @@ button:disabled { opacity:.5; cursor:default; }
 
   let bookmarks;
   function createBookmarks() {
-    const context = () => host.SillyTavern?.getContext?.();
+    const context = getHostContext;
     const keyFor = ctx => ctx?.chatId ? 'moon-bookmarks-v1:' + JSON.stringify([
       ctx.groupId ? 'group' : 'character',
       ctx.groupId || ctx.characters?.[ctx.characterId]?.avatar || ctx.characterId,
@@ -3037,6 +3049,7 @@ button:disabled { opacity:.5; cursor:default; }
     const main = host;
     const menu = main?.document?.getElementById('extensionsMenu');
     if (!menu) return false;
+    if (menuEntry?.parentNode === menu) return true;
     const existing = main.document.getElementById(MENU_ID);
     if (existing) existing.remove();
 
@@ -3072,8 +3085,7 @@ button:disabled { opacity:.5; cursor:default; }
 
   try {
     initialize();
-    addWandEntry();
-    return {open:showControls, setFlag, dispose};
+    return {open:showControls, attachMenu:addWandEntry, setFlag, dispose};
   } catch (error) {
     dispose();
     throw error;

@@ -8,6 +8,18 @@
   }
   #puppymoon-settings .pm-shortcuts label { margin: 0; }
   #puppymoon-settings .pm-open { width:100%; justify-content:center; }
+  #puppymoon-settings .pm-host-note:not([hidden]) {display:block; margin-block:.5em; line-height:1.5;}
+  /* Themes can force web toggles visible even after the island unmounts. */
+  html.pm-strong[data-tt-drawer-bar] :is(#top-bar,#top-settings-holder > .drawer > .drawer-toggle),
+  html.pm-strong body.luker-immersive-mode:not(.luker-immersive-keep-top-bar) :is(#top-bar,#top-settings-holder) {
+    display:none !important;
+  }
+  html.pm-strong.tt-oled-background.moon-wallpaper-sync-on body {
+    background:#000 !important;
+  }
+  html.pm-strong.tt-oled-background.moon-wallpaper-sync-on #bg1 {
+    visibility:hidden !important;
+  }
   #puppymoon-settings .pm-icon-controls { display:flex; gap:.6em; align-items:center; flex-wrap:wrap; margin:.5em 0; }
   #puppymoon-settings .pm-icon-controls select { flex:1; min-width:6em; }
   #puppymoon-settings .pm-icon-controls input { flex:1; min-width:6em; }
@@ -24,7 +36,8 @@
 
   /* Move only the composer. The chat viewport stays put throughout the transition. */
   html.pm-bottom-auto {
-    --pm-grip-space: calc(32px + env(safe-area-inset-bottom,0px));
+    --pm-bottom-inset:var(--tt-viewport-bottom-inset,var(--tt-inset-bottom,env(safe-area-inset-bottom,0px)));
+    --pm-grip-space: calc(32px + var(--pm-bottom-inset));
   }
   /* The translated composer adds scrollable overflow to the native shell.
      Keep scrolling in #chat so a closed, inert toolbar cannot scroll into view. */
@@ -42,10 +55,12 @@
   }
   html.pm-bottom-auto #form_sheld {
     position:absolute !important;
+    height:auto !important;
+    max-height:none !important;
     inset:auto 0 0 !important;
     width:100% !important;
     margin:0 !important;
-    padding:var(--pm-grip-space) 0 env(safe-area-inset-bottom,0px) !important;
+    padding:var(--pm-grip-space) var(--tt-inset-right,env(safe-area-inset-right,0px)) var(--pm-bottom-inset) var(--tt-inset-left,env(safe-area-inset-left,0px)) !important;
     box-sizing:border-box !important;
     z-index:1001 !important;
     background:transparent !important;
@@ -69,10 +84,40 @@
     transform:none !important;
     transition:transform 185ms cubic-bezier(.2,.8,.25,1) !important;
   }
+  /* Let the outer shell own the slide. A second hover-only collapse on the
+     form can clip wrapped mobile buttons even after the shell opens. */
   html.pm-bottom-auto #form_sheld #send_form {
+    max-height:none !important;
+    height:auto !important;
+    overflow:visible !important;
+    opacity:1 !important;
+    visibility:visible !important;
+    transform:none !important;
+    transition:none !important;
     border-radius:16px !important;
     -webkit-backdrop-filter:none !important;
     backdrop-filter:none !important;
+  }
+  html.pm-bottom-auto #form_sheld #send_form > :is(#nonQRFormItems,#qr--bar) {
+    transform:none !important;
+    visibility:visible !important;
+    opacity:1 !important;
+    transition:none !important;
+  }
+  html.pm-bottom-auto #form_sheld #current_chat_tools_panel {
+    max-height: min(48vh, calc(var(--doc-height, 100vh) * .48)) !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain;
+  }
+  html.pm-strong.moon-wallpaper-sync-on.moon-body-color-on #form_sheld :is(#current_chat_tools_panel,#dialogue_del_mes) {
+    color:var(--moon-native-ink) !important;
+    background:var(--moon-native-surface) !important;
+    border-color:var(--moon-ui-border-color) !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  html.pm-bottom-auto #form_sheld > #pm-bottom-handle:disabled {
+    pointer-events:none !important;
   }
   /* Decoration and themed placeholders must not intercept native clicks. */
   html.pm-bottom-auto #sheld::before,
@@ -90,7 +135,6 @@
     pointer-events:auto !important;
   }
   html.pm-bottom-auto #form_sheld #leftSendForm {
-    position:relative;
     z-index:2 !important;
     flex-shrink:0 !important;
   }
@@ -153,9 +197,9 @@
 
   /* The theme may put its opaque backdrop on any of these nested boxes. */
   html.pm-strong.moon-wallpaper-sync-on :is(#sheld, #chat, #form_sheld),
-  html.pm-strong.moon-wallpaper-sync-on #chat > .mes,
-  html.pm-strong.moon-wallpaper-sync-on #chat > .mes :is(.mes_block, .mes_text, .mesAvatarWrapper, .ch_name, .mes_buttons, .extraMesButtons, .mes_bias),
-  html.pm-strong.moon-wallpaper-sync-on #chat > .mes .mes_text > p,
+  html.pm-strong.moon-wallpaper-sync-on #chat > .mes:not(.selected,.chat_tools_match_found,.chat_tools_match_active),
+  html.pm-strong.moon-wallpaper-sync-on #chat > .mes:not(.selected,.chat_tools_match_found,.chat_tools_match_active) :is(.mes_block, .mes_text, .mesAvatarWrapper, .ch_name, .mes_buttons, .extraMesButtons, .mes_bias),
+  html.pm-strong.moon-wallpaper-sync-on #chat > .mes:not(.selected,.chat_tools_match_found,.chat_tools_match_active) .mes_text > p,
   html.pm-strong.moon-wallpaper-sync-on #send_form #send_textarea {
     background-color: transparent !important;
     background-image: none !important;
@@ -177,7 +221,7 @@
     -webkit-backdrop-filter: none !important;
   }
 
-  html.pm-strong.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes {
+  html.pm-strong.moon-wallpaper-sync-on.moon-reading-paper #chat > .mes:not(.selected,.chat_tools_match_found,.chat_tools_match_active) {
     background-image: linear-gradient(var(--moon-reading-paper),var(--moon-reading-paper)) !important;
   }
 
@@ -277,8 +321,8 @@
   html.pm-strong.moon-wallpaper-sync-on:not(.moon-body-color-on) :is(#form_sheld #send_form,#extensionsMenu,#options .options-content,#optionsPopout) {
     background-color: color-mix(in srgb,var(--moon-native-surface) 85%,transparent) !important;
   }
-  html.pm-strong.moon-body-color-on #chat .mes .mes_text > p,
-  html.pm-strong.moon-body-color-on #chat .mes .mes_text > p > span:not([class]) {
+  html.pm-strong.moon-body-color-on #chat .mes .mes_text > p:not([style*="color" i]),
+  html.pm-strong.moon-body-color-on #chat .mes .mes_text > p:not([style*="color" i]) > span:not([class],[style*="color" i]) {
     color: var(--moon-body-text-color) !important;
     -webkit-text-fill-color: currentColor !important;
   }
@@ -288,8 +332,8 @@
   html.pm-strong.moon-body-color-on #chat .mes :is(.name_text,.timestamp) {
     color:var(--moon-body-text-color) !important;
   }
-  html.pm-strong.moon-quote-color-on #chat .mes_text :is(q,blockquote) > :is(span,p),
-  html.pm-strong.moon-bold-color-on #chat .mes_text :is(b,strong) > span {
+  html.pm-strong.moon-quote-color-on #chat .mes_text :is(q,blockquote) > :is(span,p):not([style*="color" i]),
+  html.pm-strong.moon-bold-color-on #chat .mes_text :is(b,strong) > span:not([style*="color" i]) {
     color:inherit !important;
     -webkit-text-fill-color:currentColor !important;
   }
