@@ -1,6 +1,6 @@
-import { iconOptions } from './icons.js?v=1.4.0';
-import { worldOptions } from './world.js?v=1.4.0';
-import { AMBIENT_MODES, BOLD_EMPHASIS_STYLES, QUOTE_STYLES, COLOR_TABS } from './preferences.js?v=1.4.0';
+import { iconOptions } from './icons.js?v=1.4.1';
+import { worldOptions } from './world.js?v=1.4.1';
+import { AMBIENT_MODES, BOLD_EMPHASIS_STYLES, QUOTE_STYLES, COLOR_TABS } from './preferences.js?v=1.4.1';
 
 export function panelMarkup() {
   const ambientButtons = AMBIENT_MODES.map(([key, label, desc]) =>

@@ -13,19 +13,24 @@ assert.ok(start>0);
 const entry = index.slice(start,index.indexOf('</form>',start))+'</form></div>';
 const toolbar = index.slice(index.indexOf('<div id="world_popup">'),index.indexOf('<div id="world_popup_entries_list">'));
 const styles = ['css/fontawesome.min.css','css/solid.min.css','style.css','css/st-tailwind.css','css/world-info.css','css/mobile-styles.css','extension/style.css'];
+const phone = process.argv.includes('--mobile');
+const wrapped = process.argv.includes('--wrapped');
 const fixture = `<!doctype html><html><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   ${styles.map(path=>'<link rel="stylesheet" href="'+path+'">').join('')}
   <style>
     :root {--mainFontSize:16px;--SmartThemeBodyColor:#292825;--SmartThemeBorderColor:#ccc8bf;
       --SmartThemeBlurTintColor:#faf8f3;--SmartThemeQuoteColor:#528375;--SmartThemeShadowColor:transparent}
-    body {background:#f6f4ee;color:#292825;display:block;padding:0;margin:0;font-size:16px;}
+    body {background:#f6f4ee;color:#292825;display:block;padding:0;margin:0;font-size:var(--mainFontSize);}
     #world_popup {display:flex; width:100%;background:#faf8f1; padding:0 2px;}
     #world_info_search::placeholder {color:#767676;}
     #world_popup_entries_list {width:100%;padding:0;overflow:auto;}
     #world_popup_entries_list .text_pole {background:#fff9; color:inherit; border:1px solid #cbc7bf;}
     #world_popup_entries_list .inline-drawer-content {display:none}
   </style>
-  </head><body>${toolbar}<div id="world_popup_entries_list">${header}${entry.repeat(3)}</div></div>
+  </head><body>${phone?'<div id="WorldInfo" class="drawer-content openDrawer" style="position:static;width:100%;padding:6px;transition:none">':''}
+  ${toolbar}<div id="world_popup_entries_list">${header}${entry.repeat(3)}</div></div>
+  ${phone?'</div>':''}
   <div id="extensions_settings2" hidden></div><div id="extensionsMenu" hidden></div>
   <div id="chat" hidden><div class="mes" mesid="0"><div class="mes_buttons"></div></div></div>
   <script>
@@ -58,12 +63,27 @@ const fixture = `<!doctype html><html><head><meta charset="utf-8">
       field('order').value=[100,1024,9999][i];
       field('probability').value='100';
       row.querySelectorAll('input').forEach(el=>el.style.width='calc(3em + 15px)');
-      row.querySelectorAll('label').forEach((el,j)=>el.textContent=['插入位置','深度','顺序','触发概率 %'][j]);
+      row.querySelectorAll('.WIEntryHeaderTitleMobile').forEach((el,j)=>el.textContent=['插入位置','深度','顺序','触发概率 %'][j]);
     });
+    if (${wrapped}) {
+      const book = document.querySelector('#world_editor_select').parentElement;
+      const tools = document.querySelector('#world_info_search').parentElement;
+      book.append(...tools.childNodes);
+      tools.remove();
+      book.insertAdjacentHTML('afterend','<div id="find-replace">查找替换</div>');
+      for (const head of document.querySelectorAll('.world_entry .inline-drawer-header')) {
+        const box = document.createElement('div');
+        box.append(...head.childNodes);
+        head.append(box);
+        head.style.setProperty('display','flex','important');
+      }
+    }
   </script><script type="module" src="/extension/index.js"></script></body></html>`;
 const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome', headless:true});
-try {
-  const page=await browser.newPage({viewport:{width:1200,height:850}});
+try {await run();} finally {await browser.close();}
+
+async function run() {
+  const page=await browser.newPage(phone?{viewport:{width:360,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1200,height:850}});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.log(e);});
   page.on('console',msg=>{if(msg.type()==='error' && !msg.text().includes('Failed to load resource')) console.log(msg.text());});
@@ -85,6 +105,11 @@ try {
   const popup=page.locator('#world_popup');
   const row=list.locator('.world_entry').nth(1);
   const title=row.locator('[data-field=comment]');
+  if (phone) {
+    await checkPhone(page,popup,list,row,title);
+    assert.deepEqual(errors,[]);
+    return;
+  }
   for (const drag of [true,false]) {
     if (!drag) await page.locator('.drag-handle').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));
     for(const style of ['paper','jade','white','orbit','rose','mist']) {
@@ -240,15 +265,14 @@ try {
   }));
   assert.ok(mobile.overflow<=1 && mobile.title>160 && mobile.order>55 && Number(mobile.readable)>.6,JSON.stringify(mobile));
   if(process.env.PREVIEW) await list.screenshot({path:resolve(process.env.PREVIEW,'mobile.png')});
-  await list.evaluate(el=>{
+  await list.evaluate((el,template)=>{
     const rows=el.querySelectorAll('.world_entry');
-    const next=rows[0].cloneNode(true);
-    next.querySelector('.pmw-line').remove();
-    next.querySelector('.pmw-header').classList.remove('pmw-header','pmw-open');
-    next.classList.remove('pmw-entry');
+    const container=document.createElement('div');
+    container.innerHTML=template;
+    const next=container.firstElementChild;
     next.querySelector('textarea').value='新页';
     rows.forEach(r=>r.remove());el.append(next);
-  });
+  },entry);
   await list.getByText('新页',{exact:true}).waitFor();
   assert.equal(await list.locator('.pmw-line').count(),1);
   await page.evaluate(()=>window.PuppyMoon.dispose());
@@ -256,4 +280,93 @@ try {
   assert.equal(await page.locator('.pm-world,#puppymoon-settings,[data-moon-message-bookmark]').count(),0);
   assert.deepEqual(errors,[]);
   console.log('Browser checks passed');
-} finally {await browser.close();}
+}
+
+// Run with --mobile for each client, plus --wrapped on SillyTavern to exercise
+// a combined toolbar and a theme wrapping the native controls in another div.
+async function checkPhone(page,popup,list,row,title) {
+  await title.waitFor();
+  const native=row.locator('.inline-drawer-header');
+  const order=row.locator('input[name=order]');
+  for (const width of [360,320,390,430]) {
+    await page.setViewportSize({width,height:844});
+    await page.evaluate(w=>{
+      document.documentElement.style.setProperty('--mainFontSize',({320:14,360:16,390:18,430:15})[w]+'px');
+      document.documentElement.style.setProperty('--mainFontFamily',w===390?'serif':'sans-serif');
+    },width);
+    for (const style of ['paper','jade','white','orbit','rose','mist']) {
+      await popup.locator('.pmw-skin select').selectOption(style);
+      assert.equal(await list.getAttribute('data-pmw'),style);
+      assert.equal(await list.locator('.inline-drawer-header:visible').count(),0);
+      assert.equal(await list.locator('.pmw-line:visible').count(),3);
+      const check = async open => {
+        const result=await popup.evaluate((el,open)=>{
+          const list=el.querySelector('#world_popup_entries_list');
+          const entry=list.querySelectorAll('.world_entry')[1];
+          const boxes=[...entry.querySelectorAll('.pmw-line button,.drag-handle,.world_entry_select_label,.inline-drawer-header :is(textarea,select,input:not([type=checkbox]))')].filter(n=>n.getClientRects().length);
+          const issues=[];
+          for (const [node,source] of [[entry.querySelector('[data-field=comment]'),entry.querySelector('.inline-drawer')],[el.querySelector('.pmw-name strong'),el]]) {
+            const font=getComputedStyle(node), original=getComputedStyle(source);
+            if (font.fontFamily!==original.fontFamily || font.fontSize!==original.fontSize)
+              issues.push(['font',font.fontFamily,font.fontSize,original.fontFamily,original.fontSize]);
+          }
+          for (const [i,node] of boxes.entries()) {
+            const a=node.getBoundingClientRect();
+            const name=n=>n.name||n.dataset.field||n.className||n.role;
+            if (a.left<0 || a.right>innerWidth+1 || a.width<10) issues.push(['size',name(node),a.left,a.width]);
+            if (node.matches('button,input') && node.scrollWidth>node.clientWidth+2) issues.push(['clip',name(node)]);
+            for (const other of boxes.slice(i+1)) {
+              const b=other.getBoundingClientRect();
+              if (Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)
+                issues.push(['overlap',name(node),name(other)]);
+            }
+          }
+          if (open) {
+            const summary=entry.querySelector('.pmw-line').getBoundingClientRect();
+            for (const name of ['comment','entryStateSelector','position','depth','order','probability']) {
+              const rect=entry.querySelector('[name='+name+']').getBoundingClientRect();
+              if (rect.top<summary.bottom-1 || rect.width<(name==='comment'?120:36)) issues.push(['editor',name,rect.width,rect.top]);
+            }
+          }
+          if (list.scrollWidth>list.clientWidth+1) issues.push(['overflow',list.scrollWidth,list.clientWidth]);
+          return issues;
+        },open);
+        if (process.env.PREVIEW && (width===360 || result.length))
+          await popup.screenshot({path:resolve(process.env.PREVIEW,style+width+(open?'-open':'')+'.png')});
+        assert.deepEqual(result,[],style+' '+width+' '+JSON.stringify(result));
+      };
+      await check(false);
+      if (style==='paper' && width===360) {
+        const tops=await row.locator('.pmw-meta button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+        assert.ok(Math.max(...tops)-Math.min(...tops)<2,'Paper metadata wraps at 360px');
+      }
+      await row.locator('[data-field=order]').tap();
+      await native.waitFor();
+      assert.ok(await order.evaluate(el=>document.activeElement===el));
+      await check(true);
+      await title.tap();
+      await native.waitFor({state:'hidden'});
+    }
+    console.log('6 mobile styles passed',width);
+  }
+  await row.locator('[role=switch]').tap();
+  await row.locator('[role=switch][aria-checked=false]').waitFor();
+  await row.locator('.pmw-more').tap();
+  await row.locator('[data-action=duplicate]').tap();
+  assert.equal(await row.getAttribute('data-last-action'),'duplicate');
+  if (wrapped) {
+    assert.ok(await popup.locator('#find-replace').isVisible());
+    assert.ok(await popup.locator('#world_editor_select').evaluate(el=>el.clientWidth>=el.parentElement.clientWidth*.9));
+  }
+  const bulk=row.locator('.world_entry_select_label');
+  if (await bulk.count()) {
+    await bulk.tap();
+    assert.ok(await bulk.locator('input').isChecked());
+  }
+  await page.evaluate(()=>window.PuppyMoon.dispose());
+  assert.ok(await native.isVisible());
+  assert.equal(await native.locator('.drag-handle').count(),1);
+  assert.equal(await native.locator('.world_entry_select_label').count(),await bulk.count());
+  if (wrapped) assert.equal(await native.evaluate(n=>n.style.display),'flex');
+  assert.equal(await popup.locator('.pmw-header,.pmw-wrapper,.pmw-native,.pmw-banner').count(),0);
+}

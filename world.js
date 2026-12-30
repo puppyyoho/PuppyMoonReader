@@ -16,10 +16,12 @@ const actions = {move:'移动 / 复制到其他世界书', duplicate:'复制条�
 const lineMarkup = `
     <button type="button" data-field="comment"></button>
     <button type="button" data-field="entryStateSelector"><span></span></button>
-    <button type="button" data-field="position"></button>
-    <button type="button" data-field="depth"><small>深度</small><span></span></button>
-    <button type="button" data-field="order"><small>顺序</small><span></span></button>
-    <button type="button" data-field="probability"><small>概率</small><span></span></button>
+    <div class="pmw-meta">
+        <button type="button" data-field="position"><span></span><span class="pmw-short"></span></button>
+        <button type="button" data-field="depth"><small>深度</small><span></span></button>
+        <button type="button" data-field="order"><small>顺序</small><span></span></button>
+        <button type="button" data-field="probability"><small>概率</small><span></span></button>
+    </div>
     <div class="pmw-actions">
         <button type="button" role="switch" aria-label="启用条目"></button>
         <button type="button" class="pmw-more" aria-label="更多操作" aria-expanded="false">•••</button>
@@ -41,7 +43,9 @@ function displayPosition(select) {
 
 function mountEntry(row) {
     const header = row.querySelector('.world_entry_form > .inline-drawer > .inline-drawer-header');
-    if (!header || !header.querySelector('.WIEntryTitleAndStatus')) return;
+    const title = header?.querySelector('.WIEntryTitleAndStatus');
+    const params = header?.querySelector('.WIEnteryHeaderControls,.WIEntryHeaderControls');
+    if (!title || !params) return;
     const toggle = header.querySelector('.inline-drawer-toggle');
     const kill = header.querySelector('.killSwitch');
     const fields = {};
@@ -60,14 +64,34 @@ function mountEntry(row) {
         key, label, node:header.querySelector('.'+key+'_entry_button'),
     })).filter(item => item.node);
     more.hidden = !buttons.length;
-    header.classList.add('pmw-header');
-    header.prepend(line);
+    // Keep the native header intact for delegated drawer events. Hide it as a
+    // unit so extra mobile wrappers cannot leak controls into the summary.
+    const summary = document.createElement('div');
+    summary.className = 'pmw-header';
+    const moved = [];
+    for (const node of header.querySelectorAll('.drag-handle,.world_entry_select_label')) {
+        const anchor = document.createComment('pmw');
+        node.replaceWith(anchor);
+        moved.push({node,anchor});
+        summary.append(node);
+    }
+    summary.append(line);
+    header.before(summary);
+    const display = header.style.display, priority = header.style.getPropertyPriority('display');
+    const wrappers = new Set();
+    for (const group of [title,params]) {
+        for (let p=group.parentElement; p!==header; p=p.parentElement) wrappers.add(p);
+    }
+    for (const node of wrappers) node.classList.add('pmw-wrapper');
+    header.classList.add('pmw-native');
     row.classList.add('pmw-entry');
     const expanded = () => toggle.classList.contains('up') || toggle.getAttribute('aria-expanded') === 'true';
     const active = () => !row.classList.contains('disabledWIEntry') && !kill.classList.contains('fa-toggle-off');
     function update() {
         const open = expanded();
+        summary.classList.toggle('pmw-open',open);
         header.classList.toggle('pmw-open',open);
+        header.style.setProperty('display',open?'grid':'none','important');
         controls.comment.setAttribute('aria-expanded',String(open));
         put(controls.comment,fields.comment.value.trim() || fields.comment.placeholder || '未命名条目');
         const state = fields.entryStateSelector.value;
@@ -76,7 +100,10 @@ function mountEntry(row) {
         controls.entryStateSelector.title = label;
         controls.entryStateSelector.setAttribute('aria-label',label);
         put(controls.entryStateSelector.firstElementChild,label);
-        put(controls.position,displayPosition(fields.position));
+        const position = displayPosition(fields.position);
+        put(controls.position.firstElementChild,position);
+        put(controls.position.lastElementChild,position.replace(/^指定深度 · /,''));
+        controls.position.setAttribute('aria-label',position);
         controls.position.title = fields.position.selectedOptions[0]?.textContent.trim() || '插入位置';
         for (const name of ['depth','order','probability']) {
             const field = fields[name], btn = controls[name];
@@ -98,12 +125,18 @@ function mountEntry(row) {
         }
     }
     function dispose() {
-        line.remove();
-        header.classList.remove('pmw-header','pmw-open');
+        for (const {node,anchor} of moved) {
+            if (summary.contains(node)) anchor.replaceWith(node);
+            else anchor.remove();
+        }
+        summary.remove();
+        for (const node of wrappers) node.classList.remove('pmw-wrapper');
+        header.style.setProperty('display',display,priority);
+        header.classList.remove('pmw-native','pmw-open');
         row.classList.remove('pmw-entry','pmw-filtered');
     }
     update();
-    return {header, update, edit, dispose, kill, power, more, buttons, active, state:() => fields.entryStateSelector.value};
+    return {header, summary, update, edit, dispose, kill, power, more, buttons, active, state:() => fields.entryStateSelector.value};
 }
 
 const landscape = `<svg class="pmw-hills" viewBox="0 0 460 170" aria-hidden="true" preserveAspectRatio="xMaxYMax meet">
@@ -123,12 +156,14 @@ const landscape = `<svg class="pmw-hills" viewBox="0 0 460 170" aria-hidden="tru
 // Keep the real search, new entry and pagination controls. Collapsing the tools
 // is only supported on the known two-row toolbar, never on an unfamiliar fork.
 function mountToolbar(list, signal, filterPage, chooseStyle) {
-    const popup = list.parentElement;
+    const popup = list.closest('#world_popup');
+    if (!popup) return;
     const selector = popup.querySelector('#world_editor_select');
     const search = popup.querySelector('#world_info_search');
     const bookRow = selector?.parentElement, tools = search?.parentElement;
-    if (popup.id !== 'world_popup' || !bookRow || !tools || bookRow === tools ||
-        bookRow.parentElement !== popup || tools.parentElement !== popup || !tools.querySelector('#world_popup_new')) return;
+    if (!bookRow || !tools) return;
+    const compact = bookRow !== tools && bookRow.parentElement === popup && tools.parentElement === popup &&
+        tools.querySelector('#world_popup_new') && !bookRow.contains(list) && !tools.contains(list);
     const banner = document.createElement('div');
     banner.className = 'pmw-banner';
     banner.innerHTML = landscape + `
@@ -161,23 +196,35 @@ function mountToolbar(list, signal, filterPage, chooseStyle) {
         filter.add(new Option(text,key));
     }
     filter.addEventListener('change',() => filterPage(filter.value),{signal});
-    tools.append(filter);
     const legend = document.createElement('div');
     legend.className = 'pmw-legend';
     legend.innerHTML = '<span>关键词触发</span><span>常驻</span><span>向量</span>';
-    popup.insertBefore(legend,list);
-    popup.insertBefore(banner,bookRow);
-    bookRow.classList.add('pmw-book-tools');
-    tools.classList.add('pmw-entry-tools');
+    list.before(legend);
+    if (compact) {
+        bookRow.before(banner);
+        tools.append(filter);
+        bookRow.classList.add('pmw-book-tools');
+        tools.classList.add('pmw-entry-tools');
+    } else {
+        popup.prepend(banner);
+        banner.append(filter);
+    }
     const book = banner.querySelector('.pmw-book');
     const count = banner.querySelector('.pmw-count');
     const name = banner.querySelector('strong');
     let current;
     function expand(value) {
         popup.classList.toggle('pmw-manage',value);
-        book.setAttribute('aria-expanded',String(value));
+        if (compact) book.setAttribute('aria-expanded',String(value));
     }
-    book.addEventListener('click',() => expand(!popup.classList.contains('pmw-manage')),{signal});
+    if (compact) {
+        book.addEventListener('click',() => expand(!popup.classList.contains('pmw-manage')),{signal});
+    } else {
+        book.removeAttribute('aria-expanded');
+        book.title = '定位到世界书选择框';
+        put(book.querySelector('small'),'当前世界书');
+        book.addEventListener('click',() => selector.focus(),{signal});
+    }
     function sync() {
         const title = selector.value !== '' && selector.selectedOptions[0]?.textContent.trim();
         popup.classList.toggle('pmw-selected',!!title);
@@ -190,7 +237,7 @@ function mountToolbar(list, signal, filterPage, chooseStyle) {
         }
     }
     selector.addEventListener('change',sync,{signal});
-    return {sync,skin,count,dispose(){
+    return {popup,sync,skin,count,dispose(){
         delete popup.dataset.pmw;
         banner.remove(); filter.remove(); legend.remove();
         popup.classList.remove('pmw-manage','pmw-selected');
@@ -231,7 +278,7 @@ export function mountWorld(chooseStyle) {
             menu.append(button);
         }
         // Stay inside the drawer for the host's outside-click handling.
-        item.header.append(menu);
+        item.summary.append(menu);
         if (menu.showPopover) {
             menu.popover = 'manual';
             menu.showPopover();
@@ -256,7 +303,7 @@ export function mountWorld(chooseStyle) {
     function scan() {
         frame = 0;
         for (const [row,item] of items) {
-            if (row.parentElement === list && row.contains(item.header)) continue;
+            if (row.parentElement === list && row.contains(item.header) && row.contains(item.summary)) continue;
             if (owner === item) closeMenu();
             item.dispose();
             items.delete(row);
@@ -329,7 +376,7 @@ export function mountWorld(chooseStyle) {
         setStyle(value) {
             list.dataset.pmw = value;
             if (toolbar) {
-                list.parentElement.dataset.pmw = value;
+                toolbar.popup.dataset.pmw = value;
                 toolbar.skin.value = value;
             }
         },

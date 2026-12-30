@@ -1,4 +1,4 @@
-import { priorityCSS } from './compat.js?v=1.4.0';
+import { priorityCSS } from './compat.js?v=1.4.1';
 
 export function createFontLibrary(win, typography, enabled) {
   const page = win.document;

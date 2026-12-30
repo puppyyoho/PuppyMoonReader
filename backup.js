@@ -1,6 +1,6 @@
-import { DEFAULTS, COLORS, normalizePrefs, normalizeHex } from './preferences.js?v=1.4.0';
-import { styles, iconSize } from './icons.js?v=1.4.0';
-import { knownWorldStyle } from './world.js?v=1.4.0';
+import { DEFAULTS, COLORS, normalizePrefs, normalizeHex } from './preferences.js?v=1.4.1';
+import { styles, iconSize } from './icons.js?v=1.4.1';
+import { knownWorldStyle } from './world.js?v=1.4.1';
 
 const toggles = ['world','island','motion','strong','bottom','hover','bookmarks'];
 const MAX_BYTES = 2 * 1024 * 1024;
