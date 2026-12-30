@@ -1,9 +1,9 @@
-import { createPalette } from './palette.js?v=1.3.1';
-import { mountIsland } from './island.js?v=1.3.1';
-import { bindCaption, iconOptions, styles, iconSize, updateSizeControl } from './icons.js?v=1.3.1';
-import { mountBottom } from './bottom.js?v=1.3.1';
-import { mountWorld } from './world.js?v=1.3.1';
-import { getHostContext, mountFallbackSheet } from './compat.js?v=1.3.1';
+import { createPalette } from './palette.js?v=1.4.0';
+import { mountIsland } from './island.js?v=1.4.0';
+import { bindCaption, iconOptions, styles, iconSize, updateSizeControl } from './icons.js?v=1.4.0';
+import { mountBottom } from './bottom.js?v=1.4.0';
+import { mountWorld, worldOptions, knownWorldStyle } from './world.js?v=1.4.0';
+import { getHostContext, mountFallbackSheet } from './compat.js?v=1.4.0';
 
 const key = 'PuppyMoonReader';
 
@@ -12,7 +12,7 @@ function start(ctx) {
     const settings = ctx.extensionSettings[key] || (ctx.extensionSettings[key] = {});
     const flags = {
         world: settings.world !== false,
-        worldStyle: settings.worldStyle === 'jade' ? 'jade' : 'paper',
+        worldStyle: knownWorldStyle(settings.worldStyle) ? settings.worldStyle : 'paper',
         island: settings.island !== false,
         strong: settings.strong !== false,
         motion: settings.motion !== false,
@@ -53,7 +53,7 @@ function start(ctx) {
                 <div class="pm-icon-controls">
                     <label for="pm-quick-world">世界书样式</label>
                     <select id="pm-quick-world" data-quick="worldStyle">
-                        <option value="paper">纸月目录</option><option value="jade">青瓷卡片</option>
+                        ${worldOptions}
                     </select>
                 </div>
                 <div class="pm-icon-controls">
@@ -123,7 +123,7 @@ function start(ctx) {
         root.classList.toggle('pm-world', flags.world);
         if (world && (!flags.world || !world.connected())) { world.dispose(); world=null; }
         if (flags.world) {
-            world ??= mountWorld();
+            world ??= mountWorld(value => palette.setFlag('worldStyle',value));
             world?.setStyle(flags.worldStyle);
         }
         root.classList.toggle('pm-strong', flags.strong);

@@ -1,10 +1,10 @@
-import { createFontLibrary, createTypography } from './fonts.js?v=1.3.1';
-import { createBookmarks } from './bookmarks.js?v=1.3.1';
-import { panelMarkup } from './panel.js?v=1.3.1';
-import { bindBackup, saveBackupValues } from './backup.js?v=1.3.1';
-import { DEFAULTS, COLORS, COLOR_TABS, BOLD_EMPHASIS_STYLES, AMBIENT_MODES, PRESET_THEMES, QUOTE_STYLES, normalizeHex, normalizePrefs } from './preferences.js?v=1.3.1';
-import { bindCaption, updateSizeControl, renderIconPreview } from './icons.js?v=1.3.1';
-import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.3.1';
+import { createFontLibrary, createTypography } from './fonts.js?v=1.4.0';
+import { createBookmarks } from './bookmarks.js?v=1.4.0';
+import { panelMarkup } from './panel.js?v=1.4.0';
+import { bindBackup, saveBackupValues } from './backup.js?v=1.4.0';
+import { DEFAULTS, COLORS, COLOR_TABS, BOLD_EMPHASIS_STYLES, AMBIENT_MODES, PRESET_THEMES, QUOTE_STYLES, normalizeHex, normalizePrefs } from './preferences.js?v=1.4.0';
+import { bindCaption, updateSizeControl, renderIconPreview } from './icons.js?v=1.4.0';
+import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.4.0';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';

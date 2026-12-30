@@ -87,11 +87,12 @@ try {
   const title=row.locator('[data-field=comment]');
   for (const drag of [true,false]) {
     if (!drag) await page.locator('.drag-handle').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));
-    for(const style of ['paper','jade']) {
+    for(const style of ['paper','jade','white','orbit','rose','mist']) {
       await page.locator('#pm-quick-world').evaluate((el,s)=>{
         el.value=s;el.dispatchEvent(new Event('input',{bubbles:true}));
       },style);
       assert.equal(await list.getAttribute('data-pmw'),style);
+      assert.equal(await page.locator('.pmw-skin select').inputValue(),style);
       for(const width of [1200,960,810,760,520,460,390,350,320,285]) {
         await popup.evaluate((el,w)=>el.style.width=w+'px',width);
         const result=await list.evaluate(el=>{
@@ -124,6 +125,8 @@ try {
     }
   }
   await popup.evaluate(el=>el.style.width='390px');
+  await page.locator('.pmw-skin select').selectOption('jade');
+  assert.equal(await page.locator('#pm-quick-world').inputValue(),'jade');
   await row.locator('[data-field=order]').click();
   assert.ok(await row.locator('input[name=order]').evaluate(el=>el===document.activeElement && el.clientWidth>=el.scrollWidth));
   await row.locator('input[name=order]').fill('2176');
@@ -147,8 +150,8 @@ try {
   await page.locator('.pmw-book').click();
   await page.evaluate(()=>window.PuppyMoon.open());
   assert.equal(await page.locator('#pm-world-style').inputValue(),'jade');
-  await page.locator('#pm-world-style').selectOption('paper');
-  assert.equal(await page.locator('#pm-quick-world').inputValue(),'paper');
+  await page.locator('#pm-world-style').selectOption('orbit');
+  assert.equal(await page.locator('#pm-quick-world').inputValue(),'orbit');
   await page.locator('#pm-world').uncheck();
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('pm-world')),false);
   assert.equal(await list.evaluate(el=>getComputedStyle(el).containerType),'normal');
@@ -195,7 +198,7 @@ try {
   await page.getByText(/已恢复设置/).first().waitFor({timeout:3000});
   assert.equal(await page.locator('#pm-caption').inputValue(),'月亮');
   assert.equal(await page.locator('#pm-world').isChecked(),true);
-  assert.equal(await list.getAttribute('data-pmw'),'paper');
+  assert.equal(await list.getAttribute('data-pmw'),'orbit');
   assert.equal(await page.locator('#moon-enabled').isChecked(),true);
   assert.equal(await page.locator('#moon-font-on').isChecked(),false);
   assert.equal(await page.locator('#moon-fontSize').inputValue(),'115');
@@ -218,6 +221,14 @@ try {
     el.querySelector('.world_entry').classList.add('disabledWIEntry');
   });
   await page.evaluate(()=>document.fonts.ready);
+  for (const style of ['white','rose','mist','orbit']) {
+    await page.locator('.pmw-skin select').selectOption(style);
+    assert.equal(await page.locator('#pm-quick-world').inputValue(),style);
+    assert.equal(await popup.getAttribute('data-pmw'),style);
+    const fit = await popup.evaluate(el=>el.scrollWidth-el.clientWidth);
+    assert.ok(fit<=1, style+' mobile overflow '+fit);
+    if(process.env.PREVIEW) await popup.screenshot({path:resolve(process.env.PREVIEW,style+'-sync.png')});
+  }
   await list.locator('[data-field=comment]').first().click();
   await list.locator('textarea').first().click({timeout:3000});
   await list.locator('textarea').first().blur();

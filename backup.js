@@ -1,5 +1,6 @@
-import { DEFAULTS, COLORS, normalizePrefs, normalizeHex } from './preferences.js?v=1.3.1';
-import { styles, iconSize } from './icons.js?v=1.3.1';
+import { DEFAULTS, COLORS, normalizePrefs, normalizeHex } from './preferences.js?v=1.4.0';
+import { styles, iconSize } from './icons.js?v=1.4.0';
+import { knownWorldStyle } from './world.js?v=1.4.0';
 
 const toggles = ['world','island','motion','strong','bottom','hover','bookmarks'];
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -15,7 +16,7 @@ export function validateBackup(input) {
   const {flags, prefs, enabled, verse, palettes} = input;
   check(typeof enabled === 'boolean' && record(flags) && record(prefs) && record(verse) && Array.isArray(palettes));
   const settings = {};
-  check(flags.worldStyle === undefined || ['paper','jade'].includes(flags.worldStyle));
+  check(flags.worldStyle === undefined || knownWorldStyle(flags.worldStyle));
   settings.worldStyle = flags.worldStyle ?? 'paper';
   for (const key of toggles) {
     check(typeof flags[key] === 'boolean');

@@ -1,3 +1,10 @@
+export const worldStyles = Object.freeze({
+    paper: '纸月目录', jade: '青瓷卡片', white: '素白索引',
+    orbit: '星轨夜读', rose: '玫瑰书笺', mist: '雾蓝档案',
+});
+export const knownWorldStyle = value => typeof value === 'string' && Object.prototype.hasOwnProperty.call(worldStyles,value);
+export const worldOptions = Object.entries(worldStyles).map(([key,label]) => '<option value="'+key+'">'+label+'</option>').join('');
+
 // Compact summaries for the host's live World Info forms. The native controls
 // stay in their original drawer so the host owns editing, validation and saves.
 const positions = {
@@ -80,6 +87,7 @@ function mountEntry(row) {
             btn.setAttribute('aria-label',btn.firstElementChild.textContent+' '+text);
         }
         power.setAttribute('aria-checked',String(active()));
+        power.title = active() ? '停用这条世界书条目' : '启用这条世界书条目';
     }
     function edit(name) {
         if (name === 'comment' || !expanded()) toggle.click();
@@ -114,7 +122,7 @@ const landscape = `<svg class="pmw-hills" viewBox="0 0 460 170" aria-hidden="tru
 
 // Keep the real search, new entry and pagination controls. Collapsing the tools
 // is only supported on the known two-row toolbar, never on an unfamiliar fork.
-function mountToolbar(list, signal, filterPage) {
+function mountToolbar(list, signal, filterPage, chooseStyle) {
     const popup = list.parentElement;
     const selector = popup.querySelector('#world_editor_select');
     const search = popup.querySelector('#world_info_search');
@@ -128,7 +136,24 @@ function mountToolbar(list, signal, filterPage) {
         <span class="pmw-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="white" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6.5Q7 3 2 5v14q5-2 10 1.5Q17 17 22 19V5q-5-2-10 1.5Zm0 0v14"/></svg></span>
         <span class="pmw-name"><small>世界书管理 ⌄</small><strong></strong></span>
       </button>
-      <span class="pmw-count"></span>`;
+      <span class="pmw-count"></span>
+      <label class="pmw-skin" title="切换世界书样式">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3h7v15a3.5 3.5 0 0 1-7 0zM3 9h7M3 14h7M10 10l6-6 5 5-12 12M16 14h5v7H8"/>
+          <circle cx="6.5" cy="18" r=".7"/>
+        </svg>
+        <select aria-label="切换世界书样式">${worldOptions}</select>
+      </label>
+      <svg class="pmw-stars" aria-hidden="true" viewBox="0 0 200 88" fill="none">
+        <g stroke="#d8b982" stroke-width=".7"><ellipse cx="99" cy="48" rx="83" ry="16" transform="rotate(-19 99 48)" opacity=".67"/>
+        <ellipse cx="99" cy="48" rx="63" ry="24" transform="rotate(22 99 48)" opacity=".32"/>
+        <circle cx="99" cy="48" r="31" stroke-dasharray="1 3" opacity=".72"/></g>
+        <g fill="#f3d7a0"><path d="M104 28a21 21 0 1 0 15 30 21 21 0 0 1-15-30"/>
+        <circle cx="46" cy="51" r="2.6"/><circle cx="158" cy="41" r="2"/>
+        <path d="M140 5q0 9-7 9 7 0 7 9 0-9 7-9-7 0-7-9M57 13q0 6-5 6 5 0 5 6 0-6 5-6-5 0-5-6M174 57q0 7-6 7 6 0 6 7 0-7 6-7-6 0-6-7"/></g>
+      </svg>`;
+    const skin = banner.querySelector('.pmw-skin select');
+    skin.addEventListener('change',() => chooseStyle(skin.value),{signal});
     const filter = document.createElement('select');
     filter.className = 'pmw-filter text_pole';
     filter.setAttribute('aria-label','筛选本页条目');
@@ -165,7 +190,7 @@ function mountToolbar(list, signal, filterPage) {
         }
     }
     selector.addEventListener('change',sync,{signal});
-    return {sync,filter,count,dispose(){
+    return {sync,skin,count,dispose(){
         delete popup.dataset.pmw;
         banner.remove(); filter.remove(); legend.remove();
         popup.classList.remove('pmw-manage','pmw-selected');
@@ -174,7 +199,7 @@ function mountToolbar(list, signal, filterPage) {
     }};
 }
 
-export function mountWorld() {
+export function mountWorld(chooseStyle) {
     const list = document.getElementById('world_popup_entries_list');
     if (!list || !CSS.supports('container-type','inline-size') || !CSS.supports('selector(:has(*))')) return;
     const controller = new AbortController();
@@ -227,7 +252,7 @@ export function mountWorld() {
         }
         if (toolbar) put(toolbar.count,'本页 '+visible+' 条 · 启用 '+enabled+' 条');
     }
-    const toolbar = mountToolbar(list,signal,value => {selected=value; stats();});
+    const toolbar = mountToolbar(list,signal,value => {selected=value; stats();},chooseStyle);
     function scan() {
         frame = 0;
         for (const [row,item] of items) {
@@ -303,7 +328,10 @@ export function mountWorld() {
         connected:() => document.getElementById(list.id) === list && list.isConnected,
         setStyle(value) {
             list.dataset.pmw = value;
-            if (toolbar) list.parentElement.dataset.pmw = value;
+            if (toolbar) {
+                list.parentElement.dataset.pmw = value;
+                toolbar.skin.value = value;
+            }
         },
         dispose() {
             controller.abort(); cancelAnimationFrame(frame); observer.disconnect();

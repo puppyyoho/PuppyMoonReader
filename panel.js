@@ -1,5 +1,6 @@
-import { iconOptions } from './icons.js?v=1.3.1';
-import { AMBIENT_MODES, BOLD_EMPHASIS_STYLES, QUOTE_STYLES, COLOR_TABS } from './preferences.js?v=1.3.1';
+import { iconOptions } from './icons.js?v=1.4.0';
+import { worldOptions } from './world.js?v=1.4.0';
+import { AMBIENT_MODES, BOLD_EMPHASIS_STYLES, QUOTE_STYLES, COLOR_TABS } from './preferences.js?v=1.4.0';
 
 export function panelMarkup() {
   const ambientButtons = AMBIENT_MODES.map(([key, label, desc]) =>
@@ -178,7 +179,7 @@ button:disabled { opacity:.5; cursor:default; }
         <div class="toggle-item"><label for="moon-colors-on">文字配色</label><input type="checkbox" id="moon-colors-on" aria-controls="moon-ink-tools moon-text-mode moon-ornaments"></div>
       </div>
 
-      <div class="reading-tools"><label for="pm-world-style">世界书样式</label><select id="pm-world-style"><option value="paper">纸月目录</option><option value="jade">青瓷卡片</option></select></div>
+      <div class="reading-tools"><label for="pm-world-style">世界书样式</label><select id="pm-world-style">${worldOptions}</select></div>
       <div class="pm-note">强力覆盖会清除主题底色，保留头像与插图。</div>
       <section id="pm-top-tools">
         <div class="reading-tools pm-caption-row">

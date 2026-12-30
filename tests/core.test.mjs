@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { iconSize, updateSizeControl } from '../icons.js';
 import { DEFAULTS, COLORS, normalizePrefs } from '../preferences.js';
 import { validateBackup, saveBackupValues } from '../backup.js';
+import { worldStyles, knownWorldStyle } from '../world.js';
 
 function sample() {
   return {
@@ -50,6 +51,16 @@ test('older backups use the default paper layout and invalid styles are rejected
   assert.equal(validateBackup(file).flags.worldStyle,'paper');
   file.flags.worldStyle='invalid';
   assert.throws(()=>validateBackup(file));
+});
+
+test('all six styles round-trip and inherited properties are not choices',()=>{
+  assert.equal(Object.keys(worldStyles).length,6);
+  for (const style of Object.keys(worldStyles)) {
+    const file=sample();
+    file.flags.worldStyle=style;
+    assert.equal(validateBackup(file).flags.worldStyle,style);
+  }
+  for (const key of ['constructor','__proto__',null,42]) assert.equal(knownWorldStyle(key),false);
 });
 
 test('reject broken backups before writing anything',()=>{
