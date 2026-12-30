@@ -1,8 +1,9 @@
-import { createPalette } from './palette.js?v=1.2.0';
-import { mountIsland } from './island.js?v=1.2.0';
-import { bindCaption, iconOptions, styles } from './icons.js?v=1.1.9';
-import { mountBottom } from './bottom.js?v=1.2.0';
-import { getHostContext, mountFallbackSheet } from './compat.js?v=1.2.0';
+import { createPalette } from './palette.js?v=1.3.1';
+import { mountIsland } from './island.js?v=1.3.1';
+import { bindCaption, iconOptions, styles, iconSize, updateSizeControl } from './icons.js?v=1.3.1';
+import { mountBottom } from './bottom.js?v=1.3.1';
+import { mountWorld } from './world.js?v=1.3.1';
+import { getHostContext, mountFallbackSheet } from './compat.js?v=1.3.1';
 
 const key = 'PuppyMoonReader';
 
@@ -10,6 +11,8 @@ function start(ctx) {
     const root = document.documentElement;
     const settings = ctx.extensionSettings[key] || (ctx.extensionSettings[key] = {});
     const flags = {
+        world: settings.world !== false,
+        worldStyle: settings.worldStyle === 'jade' ? 'jade' : 'paper',
         island: settings.island !== false,
         strong: settings.strong !== false,
         motion: settings.motion !== false,
@@ -18,13 +21,13 @@ function start(ctx) {
         hover: settings.hover !== false,
         caption: typeof settings.caption === 'string' ? settings.caption.trim().slice(0, 16) : '',
         icons: Object.prototype.hasOwnProperty.call(styles,settings.icons) ? settings.icons : 'theme',
-        size: Number.isInteger(settings.size) && settings.size>=12 && settings.size<=30 ? settings.size : 0,
+        size: iconSize(settings.icons, settings.size),
     };
     window.PuppyMoon?.dispose?.();
     // Clean up older Tavern Helper versions when switching to this extension.
     window.__moonPaperSyncV13?.dispose?.();
     window.__moonIslandClickV1?.dispose?.();
-    let island, bottom, palette, fallbackSheet, closed = false;
+    let island, bottom, palette, world, fallbackSheet, closed = false;
     const entry = document.createElement('div');
     let attachTimer;
     const attachEvents = [];
@@ -41,11 +44,18 @@ function start(ctx) {
                     <label class="checkbox_label"><input type="checkbox" data-quick="island"><span>顶部灵动岛</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="motion"><span>展开动画</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="strong"><span>强力覆盖</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-quick="world"><span>世界书布局优化</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="bookmarks"><span>消息书签</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="bottom"><span>底栏自动隐藏</span></label>
                     <label class="checkbox_label"><input type="checkbox" data-quick="hover"><span>悬停唤出</span></label>
                 </div>
                 <small class="pm-host-note" hidden></small>
+                <div class="pm-icon-controls">
+                    <label for="pm-quick-world">世界书样式</label>
+                    <select id="pm-quick-world" data-quick="worldStyle">
+                        <option value="paper">纸月目录</option><option value="jade">青瓷卡片</option>
+                    </select>
+                </div>
                 <div class="pm-icon-controls">
                     <label for="pm-quick-caption">灵动岛文字</label>
                     <input type="text" class="text_pole" id="pm-quick-caption">
@@ -103,13 +113,19 @@ function start(ctx) {
         if (document.activeElement !== caption) caption.value = flags.caption;
         for (const input of entry.querySelectorAll('[data-quick]')) {
             const name=input.dataset.quick;
+            if(name==='worldStyle') { input.value=flags.worldStyle; input.disabled=!flags.world; continue; }
             if(name==='icons') input.value=flags.icons;
-            else if(name==='size') input.value=flags.size || (flags.icons==='text'?13:20);
+            else if(name==='size') updateSizeControl(input,entry.querySelector('output'),flags);
             else input.checked = flags[name];
             input.disabled = name==='hover' ? !flags.bottom : ['motion','icons','size'].includes(name) && !flags.island;
         }
-        entry.querySelector('output').value=flags.size ? flags.size+' px' : '默认';
         entry.querySelector('[data-default-size]').disabled=!flags.island || !flags.size;
+        root.classList.toggle('pm-world', flags.world);
+        if (world && (!flags.world || !world.connected())) { world.dispose(); world=null; }
+        if (flags.world) {
+            world ??= mountWorld();
+            world?.setStyle(flags.worldStyle);
+        }
         root.classList.toggle('pm-strong', flags.strong);
         root.classList.toggle('pm-still', !flags.motion);
         syncIsland();
@@ -118,7 +134,9 @@ function start(ctx) {
     }
     function change(name, value) {
         if (!Object.prototype.hasOwnProperty.call(flags, name) || flags[name] === value) return;
+        if (name === 'size') value = iconSize(flags.icons, value);
         flags[name] = settings[name] = value;
+        if (name === 'icons') flags.size = settings.size = iconSize(value, flags.size);
         if (name === 'caption') {
             if (document.activeElement !== caption) caption.value = value;
             island?.setCaption(value);
@@ -128,6 +146,7 @@ function start(ctx) {
     }
     function attach() {
         if (closed) return;
+        if (flags.world && !world?.connected()) sync();
         if (!entry.isConnected) {
             const target = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
             target?.append(entry);
@@ -155,8 +174,9 @@ function start(ctx) {
         fallbackSheet?.remove();
         island?.dispose();
         bottom?.dispose();
+        world?.dispose();
         palette?.dispose();
-        root.classList.remove('pm-strong', 'pm-still');
+        root.classList.remove('pm-world', 'pm-strong', 'pm-still');
         if (window.PuppyMoon?.dispose === dispose) delete window.PuppyMoon;
     }
     function onHide(event) {

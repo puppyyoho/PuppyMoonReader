@@ -216,3 +216,13 @@ export function iconRules(mode) {
     -webkit-mask:var(--pm-glyph) center/contain no-repeat !important; mask:var(--pm-glyph) center/contain no-repeat !important;
   `)+'}';
 }
+
+const maxIconSize = mode => mode === 'text' ? 20 : 30;
+export function iconSize(mode, size) {
+  return Number.isInteger(size) && size >= 12 ? Math.min(size, maxIconSize(mode)) : 0;
+}
+export function updateSizeControl(slider, output, {icons, size}) {
+  slider.max = maxIconSize(icons);
+  slider.value = size || (icons === 'text' ? 13 : 20);
+  output.value = size ? size + ' px' : '默认';
+}

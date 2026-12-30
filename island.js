@@ -1,5 +1,5 @@
-import { defaultCaption, iconRules } from './icons.js?v=1.1.9';
-import { priorityCSS } from './compat.js?v=1.2.0';
+import { defaultCaption, iconRules } from './icons.js?v=1.3.1';
+import { priorityCSS } from './compat.js?v=1.3.1';
 
 export function mountIsland() {
   // 纸月灵动岛：在固定尺寸的顶栏内独立移动胶囊外观。

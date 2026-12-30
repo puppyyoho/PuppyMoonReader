@@ -1,5 +1,10 @@
-import { bindCaption, iconOptions, renderIconPreview } from './icons.js?v=1.1.9';
-import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.2.0';
+import { createFontLibrary, createTypography } from './fonts.js?v=1.3.1';
+import { createBookmarks } from './bookmarks.js?v=1.3.1';
+import { panelMarkup } from './panel.js?v=1.3.1';
+import { bindBackup, saveBackupValues } from './backup.js?v=1.3.1';
+import { DEFAULTS, COLORS, COLOR_TABS, BOLD_EMPHASIS_STYLES, AMBIENT_MODES, PRESET_THEMES, QUOTE_STYLES, normalizeHex, normalizePrefs } from './preferences.js?v=1.3.1';
+import { bindCaption, updateSizeControl, renderIconPreview } from './icons.js?v=1.3.1';
+import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.3.1';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -9,104 +14,6 @@ export function createPalette(flags, change) {
   const SINGLETON = '__moonPaperSyncV13';
   const DIALOG_ID = 'moon-paper-sync-v13-dialog';
   const EFFECT_STYLE_ID = 'moon-v13-scene-text-and-quotes';
-
-  const DEFAULTS = Object.freeze({
-    blur: 0,
-    veil: 5,
-    match: 85,
-    sceneBlur: 0,
-    mode: 'auto', // auto | dark | xuan | zhu | yan
-    memoryOn: true,
-    fontOn: true, colorsOn: true,
-    textMode: 'wallpaper',
-    readingPaper: false,
-    paperOpacity: 55,
-    autoPaper: true,
-    bodyColor: null,
-    quoteColor: null,
-    italicColor: null,
-    boldColor: null,
-    markColor: null,
-    boldEmphasis: 'none', // none | dot | circle | triangle | underline
-    quoteStyle: 'none',
-    markOpacity: 40,
-    markThickness: 2,
-    paperGrain: 0,
-    fontSize: 100,
-    lineHeight: 190,
-    inkWeight: 0
-  });
-
-  const COLORS = Object.freeze({
-    bodyColor: '#505050',
-    quoteColor: '#6589AA',
-    italicColor: '#505050',
-    boldColor: '#2B2B2B',
-    markColor: '#6589AA'
-  });
-
-  const COLOR_TABS = Object.freeze([
-    ['bodyColor', '正文'],
-    ['quoteColor', '引用'],
-    ['italicColor', '斜体'],
-    ['boldColor', '粗体'],
-    ['markColor', '引用装饰']
-  ]);
-
-  const BOLD_EMPHASIS_STYLES = Object.freeze([
-    ['none', '无着重号'],
-    ['dot', '圆点 ·'],
-    ['circle', '空心圈 ◦'],
-    ['sesame', '芝麻点 丶'],
-    ['underline', '细底线']
-  ]);
-
-  const AMBIENT_MODES = Object.freeze([
-    ['auto', '自动跟图', '跟随壁纸原色'],
-    ['dark', '深夜墨纸', '护眼暗色跟图'],
-    ['xuan', '古籍宣纸', '温润暖黄书页'],
-    ['zhu', '江南竹青', '清冷竹叶微青'],
-    ['yan', '暮云烟粉', '柔和灰粉藕荷']
-  ]);
-
-  const PRESET_THEMES = Object.freeze({
-    xuan: {
-      base: [232, 224, 206],
-      veil: 12,
-      bodyColor: '#3B342A', quoteColor: '#7A5238',
-      italicColor: '#5C5040',
-      boldColor: '#261F16',
-      markColor: '#8C5A3C'
-    },
-    zhu: {
-      base: [212, 221, 214],
-      veil: 10,
-      bodyColor: '#283630', quoteColor: '#486E62',
-      italicColor: '#3E524B',
-      boldColor: '#17241F',
-      markColor: '#527A6D'
-    },
-    yan: {
-      base: [228, 218, 220],
-      veil: 10,
-      bodyColor: '#3B2E32', quoteColor: '#7D5260',
-      italicColor: '#59454B',
-      boldColor: '#261A1E',
-      markColor: '#8A5A6A'
-    }
-  });
-
-  const QUOTE_STYLES = Object.freeze([
-    ['none', '无装饰', '朴素文字'],
-    ['solid', '细实线', '文字下划线'],
-    ['dashed', '虚线', '点划有序'],
-    ['dotted', '点线', '细密点缀'],
-    ['wavy', '波浪线', '轻柔波浪'],
-    ['double', '双线', '两道细线'],
-    ['marker', '荧光底线', '纸页划痕'],
-    ['highlight', '整字荧光', '整段标记'],
-    ['frame', '轻框线', '书页圈注']
-  ]);
 
   const GRAIN_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E")`;
 
@@ -216,26 +123,7 @@ export function createPalette(flags, change) {
     return true;
   }
 
-  function applyStoredPrefs(stored) {
-      prefs.blur = clamp(stored.blur ?? DEFAULTS.blur, 0, 12);
-      prefs.veil = clamp(stored.veil ?? DEFAULTS.veil, 0, 45);
-      prefs.match = clamp(stored.match ?? DEFAULTS.match, 0, 100);
-      prefs.sceneBlur = clamp(stored.sceneBlur ?? DEFAULTS.sceneBlur, 0, 25);
-      prefs.mode = AMBIENT_MODES.some(([id]) => id === stored.mode) ? stored.mode : DEFAULTS.mode;
-      prefs.memoryOn = stored.memoryOn !== false;
-      prefs.fontOn = stored.fontOn !== false;
-      prefs.colorsOn = stored.colorsOn !== false;
-      prefs.autoPaper = stored.autoPaper !== false;
-      readTextOptions(stored);
-      prefs.boldEmphasis = BOLD_EMPHASIS_STYLES.some(([id]) => id === stored.boldEmphasis) ? stored.boldEmphasis : DEFAULTS.boldEmphasis;
-      prefs.quoteStyle = QUOTE_STYLES.some(([id]) => id === stored.quoteStyle) ? stored.quoteStyle : DEFAULTS.quoteStyle;
-      prefs.markOpacity = clamp(stored.markOpacity ?? DEFAULTS.markOpacity, 5, 90);
-      prefs.markThickness = clamp(stored.markThickness ?? DEFAULTS.markThickness, 1, 6);
-      prefs.paperGrain = clamp(stored.paperGrain ?? DEFAULTS.paperGrain, 0, 35);
-      prefs.fontSize = clamp(stored.fontSize ?? DEFAULTS.fontSize, 85, 130);
-      prefs.lineHeight = clamp(stored.lineHeight ?? DEFAULTS.lineHeight, 150, 240);
-      prefs.inkWeight = clamp(stored.inkWeight ?? DEFAULTS.inkWeight, 0, 35);
-  }
+  function applyStoredPrefs(stored) { prefs = normalizePrefs(stored); }
 
   function loadPrefs() {
     try {
@@ -560,19 +448,6 @@ export function createPalette(flags, change) {
       markColor:ink(accent,.72,.67,.55,.78,2.4)
     };
   }
-
-  function readTextOptions(value) {
-    const legacy = !['wallpaper','preset'].includes(value.textMode);
-    prefs.textMode = legacy ? (value.mode && value.mode !== 'auto' ? 'preset' : 'wallpaper') : value.textMode;
-    prefs.readingPaper = value.readingPaper === true;
-    prefs.paperOpacity = Number.isFinite(value.paperOpacity)
-      ? clamp(Math.round(value.paperOpacity), 0, 100) : DEFAULTS.paperOpacity;
-    for (const key of Object.keys(COLORS)) {
-      const hex = typeof value[key] === 'string' ? normalizeHex(value[key]) : null;
-      prefs[key] = legacy && hex === PRESET_THEMES[value.mode]?.[key] ? null : hex;
-    }
-  }
-
 
   function themeFallback() {
     if (oledActive()) return [0, 0, 0];
@@ -1054,13 +929,6 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     return COLORS[key] || '#505050';
   }
 
-  function normalizeHex(text) {
-    const raw = String(text || '').trim().replace(/^#/, '');
-    if (/^[a-f\d]{3}$/i.test(raw)) return '#' + [...raw].map(c => c + c).join('').toUpperCase();
-    if (/^[a-f\d]{6}$/i.test(raw)) return '#' + raw.toUpperCase();
-    return null;
-  }
-
   function applyPalette() {
     if (!enabled || !doc) return;
     let control, menu, hover, selected, border;
@@ -1468,8 +1336,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const caption = shadow.getElementById('pm-caption');
     if (shadow.activeElement !== caption) caption.value = flags.caption;
     shadow.getElementById('pm-icons').value=flags.icons;
-    shadow.getElementById('pm-size').value=flags.size || (flags.icons==='text'?13:20);
-    shadow.getElementById('pm-size-output').value=flags.size ? flags.size+' px' : '默认';
+    updateSizeControl(shadow.getElementById('pm-size'), shadow.getElementById('pm-size-output'), flags);
     shadow.getElementById('pm-size-reset').disabled=!flags.size;
     if (flags.island) renderIconPreview(shadow.getElementById('pm-preview-icons'),flags.icons,flags.size);
   }
@@ -1477,6 +1344,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (!shadow || !dialog?.open) return;
     updateIconControls();
     for (const input of shadow.querySelectorAll('[data-pm]')) input.checked=flags[input.dataset.pm];
+    shadow.getElementById('pm-world-style').value=flags.worldStyle;
+    shadow.getElementById('pm-world-style').disabled=!flags.world;
     shadow.getElementById('moon-bookmarks').hidden=!flags.bookmarks;
     shadow.getElementById('pm-motion').disabled=!flags.island;
     shadow.getElementById('pm-hover').disabled=!flags.bottom;
@@ -1689,17 +1558,53 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
         field('status').textContent = '题记已应用，本次更改未能保存到浏览器。';
       }
     }
-    field('mode').value = verse.mode;
-    showMode();
+    function sync() {
+      field('mode').value = verse.mode;
+      for (const key of ['shared','user','char']) field(key).value = verse[key];
+      field('status').textContent = '';
+      showMode();
+    }
+    sync();
     field('mode').addEventListener('change', () => {
       verse.mode = field('mode').value;
       showMode(); save();
     });
     for (const key of ['shared','user','char']) {
       const input = field(key);
-      input.value = verse[key];
       input.addEventListener('input', () => { verse[key] = input.value; save(); });
     }
+    return sync;
+  }
+
+  function restoreBackup(data, syncVerse) {
+    flushAppearance();
+    const wallpaper = readWallpaper() || lastWallpaper;
+    saveBackupValues(host.localStorage, {
+      [PALETTES_KEY]:data.palettes,
+      [VERSE_KEY]:data.verse,
+      [KEY]:{...data.prefs, enabled:data.enabled, wallpaperMemories, lastWallpaper:wallpaper}
+    });
+    Object.assign(verse, data.verse);
+    syncVerse();
+    applyVerse();
+    renderPalettes(data.palettes);
+    for (const [name,value] of Object.entries(data.flags)) setFlag(name,value);
+    shadow.getElementById('pm-caption').value = flags.caption;
+    prefs = data.prefs;
+    lastWallpaper = wallpaper;
+    manualPaper = true;
+    pendingPaper = false;
+    inkScene = undefined;
+    undoState = lastSaved = '';
+    fonts.setEnabled(prefs.fontOn);
+    // Save against the current wallpaper before refresh re-reads its local memory.
+    if (!enabled && data.enabled) {
+      const key = normalizeWallpaperKey(wallpaper);
+      if (key && prefs.memoryOn) delete wallpaperMemories[key];
+      turnOn();
+    } else if (!data.enabled) restore();
+    else { savePrefs(); applyExtraAppearance(true); refresh(); }
+    updateControls();
   }
 
   function makeDialog() {
@@ -1719,312 +1624,13 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const shell = doc.createElement('div'); dialog.appendChild(shell);
     shadow = shell.attachShadow({ mode: 'open' });
     applyPanelPalette();
-    const ambientButtons = AMBIENT_MODES.map(([key, label, desc]) =>
-      `<button type="button" class="mode-chip" data-ambient-mode="${key}" aria-pressed="false"><strong>${label}</strong><span>${desc}</span></button>`
-    ).join('');
-    const boldEmphasisButtons = BOLD_EMPHASIS_STYLES.map(([key, label]) =>
-      `<button type="button" data-bold-emphasis="${key}" aria-pressed="false">${label}</button>`
-    ).join('');
-    const quoteOptions = QUOTE_STYLES.map(([key, label]) =>
-      `<button type="button" class="quote-option" data-quote-style="${key}" aria-pressed="false"><strong>${label}</strong></button>`
-    ).join('');
-
-    shadow.innerHTML = `
-      <style>
-        :host { color-scheme:light; --moon-panel-bg:#e6e8e1; --moon-panel-ink:#1d211d; --moon-panel-muted:#505850; --moon-panel-control:#e0e3da; --moon-panel-hover:#d5d8cf; --moon-panel-selected:#c5c9bf; --moon-panel-border:#9ba195; }
-        *,*::before,*::after { box-sizing:border-box; }
-        .sheet { color:var(--moon-panel-ink) !important; background:var(--moon-panel-bg) !important; border:1px solid var(--moon-panel-border);
-          border-radius:14px; padding:16px 17px; font:14px/1.65 "Huiwen-mincho",serif; }
-        .heading,.caption { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-        .toggle-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 6px; padding:8px 10px;
-          border:1px solid var(--moon-panel-border); border-radius:8px; background:var(--moon-panel-control); }
-        [hidden] { display:none !important; }
-        .toggle-item input {flex:none;margin:0}
-        .toggle-item label {cursor:pointer;flex:1}
-        .toggle-item { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:13px; }
-        h2 { margin:0; font:500 19px/1.4 "Huiwen-mincho",serif; }
-        .setting { margin:11px 0; }
-        .subheading { margin:16px 0 9px; padding-top:11px; border-top:1px solid var(--moon-panel-border); font-size:14.5px; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
-        label,output { color:var(--moon-panel-ink) !important; font-size:13.5px; }
-        output { color:var(--moon-panel-ink) !important; font-variant-numeric:tabular-nums; font-size:13px; }
-        input[type=range] { display:block; width:100%; min-width:0; height:25px; margin:0; padding:0;
-          border:0; background:transparent; appearance:auto; -webkit-appearance:auto; accent-color:var(--moon-panel-ink); }
-        input[type=checkbox] { width:17px; height:17px; appearance:auto; -webkit-appearance:auto; accent-color:var(--moon-panel-ink); cursor:pointer; }
-        button { font:13px/1.45 "Huiwen-mincho",serif; color:var(--moon-panel-ink) !important; background:var(--moon-panel-control);
-          border:1px solid var(--moon-panel-border); border-radius:7px; padding:8px 9px; min-height:34px; cursor:pointer; }
-        button:focus-visible,input:focus-visible { outline:2px solid var(--moon-panel-ink); outline-offset:2px; }
-        .close { background:transparent !important; border:0; padding:0 6px; min-height:28px; font-size:23px; }
-        .mode-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:8px 0 12px; }
-        .mode-chip { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:7px 3px; min-height:48px; gap:2px; text-align:center; }
-        .mode-chip strong { font-size:12px; font-weight:600; white-space:nowrap; }
-        .mode-chip span { font-size:10px; color:var(--moon-panel-muted) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
-        .color-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin-bottom:9px; }
-        .color-tabs button { padding:6px 2px; min-height:34px; white-space:nowrap; font-size:12px; }
-        .emphasis-bar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin:7px 0; }
-        .emphasis-bar button { padding:5px 2px; min-height:30px; font-size:11.5px; white-space:nowrap; }
-        .selected { background:var(--moon-panel-selected) !important; border-color:var(--moon-panel-ink) !important; color:var(--moon-panel-ink) !important; font-weight:600; }
-        .single-picker { display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:7px; align-items:center; }
-        .single-picker #moon-color-picker { width:45px; height:40px; min-width:0; min-height:40px; padding:0;
-          border:2px solid var(--moon-panel-border); border-radius:7px; cursor:pointer; box-shadow:inset 0 0 0 3px #ffffff70; }
-        [hidden] { display:none !important; }
-        .compact-hsv { display:grid; gap:3px; margin-top:7px; padding:9px 10px; border:1px solid var(--moon-panel-border);
-          border-radius:8px; background:var(--moon-panel-control); }
-        .hsv-row { display:grid; grid-template-columns:48px minmax(0,1fr) 42px; gap:8px; align-items:center; min-height:28px; }
-        .hsv-row label { font-size:12px; }
-        .hsv-row output { font:12px/1.3 monospace; text-align:right; }
-        .compact-hsv input[type=range] { -webkit-appearance:none; appearance:none; display:block; width:100%;
-          height:7px; border:0; border-radius:999px; padding:0; margin:0; min-width:0;
-          cursor:pointer; box-shadow:inset 0 0 0 1px #00000018; }
-        .compact-hsv #moon-hue { background:linear-gradient(to right,red,#ff0,lime,cyan,blue,magenta,red); }
-        .compact-hsv input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none;
-          width:15px; height:19px; border-radius:6px; border:2px solid white; background:#6e7d78;
-          box-shadow:0 0 0 1px #5557,0 1px 3px #0003; cursor:ew-resize; }
-        .compact-hsv input[type=range]::-moz-range-thumb { width:13px; height:16px; border-radius:6px;
-          border:2px solid white; background:#6e7d78; box-shadow:0 0 0 1px #5557; }
-        .single-picker input[type=text] { width:100%; min-width:0; height:40px; padding:6px 9px; font:14.5px/1.3 monospace;
-          color:var(--moon-panel-ink) !important; border:1px solid var(--moon-panel-border); border-radius:7px; background:var(--moon-panel-control); text-transform:uppercase; }
-        .single-picker input.invalid { border-color:#ad5049; box-shadow:0 0 0 1px #ad5049; }
-        .single-picker button { padding:6px 8px; min-width:0; font-size:12px; white-space:nowrap; }
-        .wide-action { width:100%; margin-top:7px; min-height:33px; font-size:12px; }
-        .quote-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
-        .quote-option { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-          gap:2px; padding:7px 3px; min-height:42px; background:var(--moon-panel-control); }
-        .quote-option strong { font-size:12.5px; font-weight:500; }
-        .preview { margin:10px 0 8px; padding:10px 9px; background:var(--moon-panel-control); border:1px solid var(--moon-panel-border);
-          border-radius:7px; text-align:center; font-size:15px; line-height:1.75; }
-        .preview-title { display:block; text-align:left; font-size:11.5px; color:var(--moon-panel-muted) !important; padding-bottom:4px; }
-        .preview-line { display:block; }
-        #moon-bookmark-list article {padding:8px 0;border-bottom:1px solid var(--moon-panel-border);overflow-wrap:anywhere}
-        #moon-bookmark-list small {display:block}
-        #moon-bookmark-list button {margin:4px 6px 0 0}
-        details.fold-box { margin-top:14px; border:1px solid var(--moon-panel-border); border-radius:8px; background:var(--moon-panel-control); padding:8px 11px; }
-        details.fold-box summary { cursor:pointer; font-weight:600; font-size:13.5px; list-style:none; display:flex; align-items:center; justify-content:space-between; }
-        details.fold-box summary::-webkit-details-marker { display:none; }
-        details.fold-box summary::after { content:"▾"; font-size:12px; opacity:.75; transition:transform .2s ease; }
-        details.fold-box[open] summary::after { transform:rotate(180deg); }
-        .fold-body { margin-top:8px; padding-top:6px; border-top:1px dashed var(--moon-panel-border); }
-        .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:13px; }
-        .io-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
-        .status { margin-top:9px; min-height:19px; font-size:12px; color:var(--moon-panel-muted) !important; }
-        .sheet button:hover:not(.close) { background:var(--moon-panel-hover); }
-        @media (max-width: 420px) {
-          .mode-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-        }
-        .preview-title { margin-top: 12px; }
-.preview { position:relative; isolation:isolate; overflow:hidden; padding:16px; margin-top:0; text-align:left; }
-.preview::before { content:""; position:absolute; inset:-2px; z-index:-1; background:var(--sample-image) center / cover no-repeat; filter:var(--sample-filter); }
-.preview-line { padding:5px 8px; border-radius:4px; border-image:var(--sample-shape,none) 8 fill / 10px / max(0px,calc(.5em - 5px)) max(0px,calc(min(1em,18px) - 8px)); }
-@media (max-width:767px) { .preview-line { border-image-width:8px; border-image-outset:max(0px,calc(.5em - 5px)) max(0px,calc(min(.65em,10px) - 8px)); } }
-.reading-tools { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; margin-bottom:10px; }
-.reading-tools select { color:var(--moon-panel-ink); background:var(--moon-panel-control); border:1px solid var(--moon-panel-border); border-radius:6px; padding:5px; font:inherit; }
-.reading-tools label { display:flex; align-items:center; gap:4px; }
-.color-tabs button { position:relative; min-width:0; }
-.color-tabs button::before { content:""; display:block; width:24px; height:12px; margin:0 auto 4px; border-radius:4px; background:var(--swatch); box-shadow:inset 0 0 0 1px rgb(128 128 128 / 30%); }
-.color-tabs button[data-locked]::after { content:"🔒"; position:absolute; right:3px; top:1px; font-size:9px; }
-.actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
-button:disabled { opacity:.5; cursor:default; }
-@media(max-width:420px) {
-  .sheet { padding:12px; }
-  .mode-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
-  .mode-chip { min-height:36px; }
-  .mode-chip span { display:none; }
-  .mode-chip strong { font-size:11px; }
-}
-
-        .font-library .fold-body {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-        .font-library :is(select,input,textarea) {display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;color:var(--moon-panel-ink);background:var(--moon-panel-control);border:1px solid var(--moon-panel-border);border-radius:6px;padding:7px 9px}
-        #moon-font-file[hidden]{display:none!important} #moon-font-url{resize:vertical}
-        .font-actions {display:flex;gap:6px;margin-bottom:8px}
-        #moon-font-apply {margin-top:4px}
-        #moon-font-status {font-size:12px;color:var(--moon-panel-muted);overflow-wrap:anywhere}
-        .ink-follow-row {display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:12px;color:var(--moon-panel-muted)}
-        #moon-follow-all {min-height:28px;padding:3px 8px;flex-shrink:0}
-        .sheet .heading h2 {margin:0; font:600 20px/1.45 Georgia,serif;letter-spacing:.015em}
-        .sheet .toggle-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;padding:12px}
-        .toggle-item input[type=checkbox] {appearance:none;-webkit-appearance:none;width:31px;height:18px;border:0;border-radius:15px;padding:0;position:relative;background:color-mix(in srgb,var(--moon-panel-ink) 22%,transparent)}
-        @supports not (color:color-mix(in srgb, black 50%, transparent)) {
-          .toggle-item input[type=checkbox] {background:var(--moon-panel-border)}
-        }
-        .toggle-item input:checked {background:var(--moon-panel-ink)}
-        .toggle-item input::after {content:"";display:block;width:12px;height:12px;position:absolute;top:3px;left:3px;border-radius:100%;background:var(--moon-panel-bg)}
-        .toggle-item input:checked::after {left:16px}
-        .toggle-item input:focus-visible {outline:2px solid var(--moon-panel-ink);outline-offset:2px}
-        .toggle-item input:disabled {opacity:.45;cursor:default}
-        .pm-note {font-size:12px;color:var(--moon-panel-muted)}
-        #pm-top-tools {margin-top:12px}
-        #pm-caption {min-width:0;flex:1;border:1px solid var(--moon-panel-border);border-radius:999px;padding:7px;background:var(--moon-panel-control);color:inherit;font:500 12px/1.5 "Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;letter-spacing:.1em;text-align:center}
-        .pm-caption-row {gap:8px}
-        .pm-caption-row button {padding:4px 8px}
-        #pm-caption::placeholder {color:var(--moon-panel-muted)}
-        #pm-effect-note {padding:6px 0;color:var(--moon-panel-ink)}
-        #pm-preview-icons {display:flex;align-items:center;justify-content:space-evenly;min-height:40px;
-          background:var(--moon-panel-control);border:1px solid var(--moon-panel-border);border-radius:24px;
-          font-size:12px;container-type:inline-size}
-        #pm-preview-icons span {display:block;width:min(var(--preview-size),7vw);height:min(var(--preview-size),7vw);background:currentColor}
-        #pm-preview-icons[data-mode=text] span {background:none;width:auto;height:auto;font-size:min(var(--preview-size),3.6vw,20px)}
-        @supports (width:1cqw) {
-          #pm-preview-icons span {width:min(var(--preview-size),10cqw);height:min(var(--preview-size),10cqw)}
-          #pm-preview-icons[data-mode=text] span {font-size:min(var(--preview-size),5cqw,20px)}
-        }
-        .pm-size-box {display:flex;gap:8px;align-items:center;margin-top:8px}
-        .pm-size-box input {flex:1}
-        .pm-size-box output {min-width:3em;text-align:right}
-        .pm-size-box button {padding:3px 7px;min-height:28px}
-        @media(max-width:400px) {.sheet .toggle-row{gap:10px;padding:10px 8px}.toggle-item label{font-size:12px}}
-        @media(max-width:330px) {.sheet .toggle-row{grid-template-columns:1fr}}
-      </style>
-      <section class="sheet">
-        <header class="heading"><h2>嘎嘎透明美化</h2><button type="button" class="close" data-close aria-label="关闭">×</button></header>
-        <div class="pm-note" id="pm-effect-note" role="status" hidden></div>
-        <div class="preview-title" id="moon-preview-note">当前壁纸 · 聊天区预览</div>
-        <div class="preview" id="moon-preview-box">
-          <div class="preview-line" id="moon-body-preview">窗外落起了雨。<em id="moon-italic-preview">我放下手里的书。</em><br>
-          <q id="moon-quote-preview">你听，<em id="moon-nested-preview">雨声</em>近了。</q> <strong id="moon-bold-preview">她轻声说。</strong></div>
-        </div>
-        <div class="toggle-row">
-          <div class="toggle-item"><label for="pm-island">顶部灵动岛</label><input id="pm-island" type="checkbox" data-pm="island"></div>
-          <div class="toggle-item"><label for="pm-motion">展开动画</label><input id="pm-motion" type="checkbox" data-pm="motion"></div>
-          <div class="toggle-item"><label for="pm-bottom">底栏自动隐藏</label><input id="pm-bottom" type="checkbox" data-pm="bottom"></div>
-          <div class="toggle-item"><label for="pm-hover">悬停唤出</label><input id="pm-hover" type="checkbox" data-pm="hover"></div>
-          <div class="toggle-item"><label for="pm-strong">强力覆盖</label><input id="pm-strong" type="checkbox" data-pm="strong"></div>
-          <div class="toggle-item"><label for="pm-bookmarks">消息书签</label><input id="pm-bookmarks" type="checkbox" data-pm="bookmarks"></div>
-          <div class="toggle-item"><label for="moon-enabled">启用壁纸同步</label><input type="checkbox" id="moon-enabled"></div>
-          <div class="toggle-item"><label for="moon-memoryOn" title="记住氛围、阅读底和装饰样式。换图时五项文字颜色自动跟图。">按壁纸记忆外观</label><input type="checkbox" id="moon-memoryOn"></div>
-          <div class="toggle-item"><label for="moon-font-on">全局字体</label><input type="checkbox" id="moon-font-on" aria-controls="moon-library"></div>
-          <div class="toggle-item"><label for="moon-colors-on">文字配色</label><input type="checkbox" id="moon-colors-on" aria-controls="moon-ink-tools moon-text-mode moon-ornaments"></div>
-        </div>
-
-        <div class="pm-note">强力覆盖会清除主题底色，保留头像与插图。</div>
-        <section id="pm-top-tools">
-          <div class="reading-tools pm-caption-row">
-            <label for="pm-caption">灵动岛文字</label><input id="pm-caption" type="text">
-            <button type="button" data-caption-reset aria-label="恢复默认灵动岛文字">默认</button>
-          </div>
-          <div class="reading-tools"><label for="pm-icons">顶栏图标</label><select id="pm-icons">${iconOptions()}</select></div>
-          <div id="pm-preview-icons" aria-hidden="true"></div>
-          <div class="pm-size-box"><label for="pm-size">图标大小</label><input id="pm-size" type="range" min="12" max="30" step="1">
-            <output id="pm-size-output" for="pm-size"></output><button type="button" id="pm-size-reset">默认</button></div>
-        </section>
-        <div class="subheading"><span>纸面氛围</span></div>
-        <div class="mode-grid" role="group" aria-label="氛围预设">${ambientButtons}</div>
-
-        <div class="subheading"><span id="moon-ink-title">文字配色与阅读底</span></div>
-        <div class="reading-tools"><select id="moon-text-mode" aria-label="文字配色来源"><option value="wallpaper">文字跟随壁纸</option><option value="preset">文字跟随纸色或主题</option></select>
-          <label><input id="moon-reading-paper" type="checkbox">轻阅读底</label></div>
-        <div class="setting" id="moon-paper-opacity-row" hidden>
-          <div class="caption"><label for="moon-paperOpacity">阅读底浓度</label><output id="value-paperOpacity" for="moon-paperOpacity"></output></div>
-          <label><input type="checkbox" id="moon-auto-paper">换壁纸时自动调节浓度</label>
-          <input type="range" id="moon-paperOpacity" min="0" max="100" step="1">
-        </div>
-        <div id="moon-ink-tools">
-        <div class="ink-follow-row"><span id="moon-follow-summary"></span><button type="button" id="moon-follow-all">全部跟随壁纸</button></div>
-        <nav class="color-tabs" aria-label="选择要调节的颜色">
-          ${COLOR_TABS.map(([id, label]) => `<button type="button" data-color-tab="${id}" aria-pressed="false">${label}</button>`).join('')}
-        </nav>
-        <div class="emphasis-bar" id="moon-bold-emphasis-bar" hidden role="group" aria-label="粗体着重号样式">
-          ${boldEmphasisButtons}
-        </div>
-        <div class="single-picker">
-          <button type="button" id="moon-color-picker" aria-label="展开色调饱和度亮度调节" aria-expanded="false" title="微调当前颜色"></button>
-          <input type="text" id="moon-color-hex" inputmode="text" spellcheck="false" autocomplete="off" maxlength="7" placeholder="#6589AA" aria-label="直接输入十六进制色号">
-          <button type="button" id="moon-color-reset">恢复模式默认</button>
-        </div>
-        <div class="compact-hsv" id="moon-hsv-editor" hidden>
-          <div class="hsv-row"><label for="moon-hue">色调</label><input id="moon-hue" type="range" min="0" max="360" step="1"><output id="moon-hue-value"></output></div>
-          <div class="hsv-row"><label for="moon-saturation">饱和度</label><input id="moon-saturation" type="range" min="0" max="100" step="1"><output id="moon-saturation-value"></output></div>
-          <div class="hsv-row"><label for="moon-value">明度</label><input id="moon-value" type="range" min="0" max="100" step="1"><output id="moon-value-value"></output></div>
-        </div>
-        <details class="fold-box font-library"><summary>文字配色收藏</summary>
-          <div class="fold-body">
-            <label for="moon-palette-name">配色名称（可选）</label>
-            <input id="moon-palette-name" placeholder="留空自动命名为配色1、配色2……">
-            <button type="button" id="moon-save-palette">保存当前五项配色</button>
-            <label for="moon-saved-list">已保存的配色</label><select id="moon-saved-list"></select>
-            <button type="button" id="moon-use-palette">应用到当前壁纸</button>
-          </div>
-        </details>
-        </div>
-        <details class="fold-box" id="moon-bookmarks"><summary>本聊天书签</summary><div class="fold-body" id="moon-bookmark-list"></div></details>
-        <details class="fold-box font-library"><summary>消息题记</summary>
-          <div class="fold-body">
-            <label for="moon-verse-mode">诗句设置</label>
-            <select id="moon-verse-mode"><option value="shared">user 和 char 共用一句</option><option value="separate">user 和 char 分别设置</option></select>
-            <div id="moon-verse-common">
-              <label for="moon-verse-shared">共用诗句</label>
-              <textarea id="moon-verse-shared" rows="2" placeholder="留空沿用主题原句"></textarea>
-            </div>
-            <div id="moon-verse-roles" hidden>
-              <label for="moon-verse-user">user 的诗句</label>
-              <textarea id="moon-verse-user" rows="2" placeholder="留空沿用主题原句"></textarea>
-              <label for="moon-verse-char">char 的诗句</label>
-              <textarea id="moon-verse-char" rows="2" placeholder="留空沿用主题原句"></textarea>
-            </div>
-            <div id="moon-verse-status" role="status"></div>
-          </div>
-        </details>
-        <details class="fold-box font-library" id="moon-library"><summary>全局字体库</summary>
-          <div class="fold-body">
-            <label for="moon-font-list">当前字体</label>
-            <select id="moon-font-list"></select>
-            <div class="font-actions"><button type="button" id="moon-font-rename">改名</button><button type="button" id="moon-font-remove">移除</button></div>
-            <label for="moon-font-url">字体链接或导入代码</label><textarea id="moon-font-url" rows="2" placeholder="粘贴字体网址或含 @import 的代码" spellcheck="false"></textarea>
-            <button type="button" id="moon-font-pick">上传本地字体文件</button><input id="moon-font-file" type="file" accept=".ttf,.otf,.woff,.woff2" hidden>
-            <div id="moon-font-family-row" hidden><label for="moon-font-family">选择字体</label><select id="moon-font-family"></select></div>
-            <label for="moon-font-name">显示名称（可选）</label><input id="moon-font-name" type="text" placeholder="例如：我的手写体" autocomplete="off">
-            <button type="button" id="moon-font-apply">导入并应用</button>
-            <div id="moon-font-status" role="status" aria-live="polite"></div>
-          </div>
-        </details>
-        <details class="fold-box" id="moon-ornaments"><summary>引用装饰与统一字色</summary><div class="fold-body">
-        <div class="quote-grid" role="group" aria-label="引用标记风格">${quoteOptions}</div>
-        <div class="setting"><div class="caption"><label for="moon-markOpacity">装饰颜色强度</label><output id="value-markOpacity"></output></div>
-          <input type="range" id="moon-markOpacity" min="5" max="90" step="5"></div>
-        <div class="setting"><div class="caption"><label for="moon-markThickness">下划线粗细</label><output id="value-markThickness"></output></div>
-          <input type="range" id="moon-markThickness" min="1" max="6" step="1"></div>
-
-        <button type="button" class="wide-action" id="moon-color-apply-all">将当前颜色统一应用到正文、引用、斜体、粗体</button>
-
-        </div></details>
-        <details class="fold-box"><summary>壁纸、柔光与肌理</summary><div class="fold-body">        <div class="setting"><div class="caption"><label for="moon-blur">UI 面板壁纸模糊</label><output id="value-blur"></output></div>
-          <input type="range" id="moon-blur" min="0" max="12" step="1"></div>
-        <div class="setting"><div class="caption"><label for="moon-sceneBlur">整张壁纸模糊（含顶底栏）</label><output id="value-sceneBlur"></output></div>
-          <input type="range" id="moon-sceneBlur" min="0" max="25" step="1"></div>
-        <div class="setting"><div class="caption"><label for="moon-veil">纸面柔光遮罩</label><output id="value-veil"></output></div>
-          <input type="range" id="moon-veil" min="0" max="45" step="1"></div>
-        <div class="setting"><div class="caption"><label for="moon-match">UI 跟色程度</label><output id="value-match"></output></div>
-          <input type="range" id="moon-match" min="0" max="100" step="5"></div>
-        <div class="setting"><div class="caption"><label for="moon-paperGrain">宣纸/墨水屏肌理噪点</label><output id="value-paperGrain"></output></div>
-          <input type="range" id="moon-paperGrain" min="0" max="35" step="1"></div>
-
-</div></details>
-        <details class="fold-box">
-          <summary><span>阅读排版微调（字号 / 行距 / 墨色浓淡）</span></summary>
-          <div class="fold-body">
-            <div class="setting"><div class="caption"><label for="moon-fontSize">正文缩放比例</label><output id="value-fontSize"></output></div>
-              <input type="range" id="moon-fontSize" min="85" max="130" step="1"></div>
-            <div class="setting"><div class="caption"><label for="moon-lineHeight">正文行高</label><output id="value-lineHeight"></output></div>
-              <input type="range" id="moon-lineHeight" min="150" max="240" step="5"></div>
-            <div class="setting"><div class="caption"><label for="moon-inkWeight">墨色浓淡（宋体凝练加粗）</label><output id="value-inkWeight"></output></div>
-              <input type="range" id="moon-inkWeight" min="0" max="35" step="1"></div>
-          </div>
-        </details>
-
-        <div id="moon-status" class="status" role="status">准备同步壁纸……</div>
-        <div class="io-actions">
-          <button type="button" data-export>复制当前配色码</button>
-          <button type="button" data-import>粘贴导入配色码</button>
-        </div>
-        <div class="font-library" id="moon-code-box" hidden>
-          <label for="moon-code">配色码</label><textarea id="moon-code" rows="4" spellcheck="false"></textarea>
-          <button type="button" id="moon-read-code" hidden>应用配色码</button>
-        </div>
-        <div class="actions"><button id="moon-undo" type="button">撤销上次调整</button><button type="button" data-reset>恢复全部默认</button><button type="button" data-off>关闭效果</button></div>
-      </section>`;
+    shadow.innerHTML = panelMarkup();
 
     bindCaption(shadow.getElementById('pm-caption'), value => setFlag('caption',value));
     shadow.addEventListener('input', e => {
       const id = e.target?.id;
       if (id==='pm-icons') { setFlag('icons',e.target.value); return; }
+      if (id==='pm-world-style') { setFlag('worldStyle',e.target.value); return; }
       if (id==='pm-size') { setFlag('size',e.target.valueAsNumber); return; }
       if (e.target.dataset.pm) {
         setFlag(e.target.dataset.pm,e.target.checked);
@@ -2234,7 +1840,9 @@ button:disabled { opacity:.5; cursor:default; }
 
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
     try { renderPalettes(readPalettes()); } catch (_) { renderPalettes([]); status('无法读取配色收藏'); }
-    bindVerse(shadow);
+    const syncVerse = bindVerse(shadow);
+    bindBackup(shadow, () => ({flags, prefs, enabled, verse, palettes:readPalettes()}),
+      data => restoreBackup(data, syncVerse));
     bookmarks?.bind(shadow);
     doc.body.appendChild(dialog);
     fonts.attach(shadow);
@@ -2343,217 +1951,6 @@ button:disabled { opacity:.5; cursor:default; }
   }
 
   let bookmarks;
-  function createBookmarks() {
-    const context = getHostContext;
-    const keyFor = ctx => ctx?.chatId ? 'moon-bookmarks-v1:' + JSON.stringify([
-      ctx.groupId ? 'group' : 'character',
-      ctx.groupId || ctx.characters?.[ctx.characterId]?.avatar || ctx.characterId,
-      ctx.chatId
-    ]) : '';
-    const store = ctx => ctx.accountStorage || host.localStorage;
-    function read(ctx) {
-      const data = JSON.parse(store(ctx).getItem(keyFor(ctx)) || '[]');
-      if (!Array.isArray(data)) throw Error('书签数据格式异常');
-      return data;
-    }
-    const excerpt = msg => String(msg?.mes || '').replace(/\s+/g,' ').trim().slice(0,100);
-    const stamp = msg => JSON.stringify([!!msg.is_user,msg.name || '',String(msg.send_date ?? '')]);
-    // Build the index once per view. Use the excerpt to disambiguate repeated timestamps.
-    function locate(chat, entries) {
-      const result = new Map(), candidates = new Map();
-      if (!entries.length) return result;
-      chat.forEach((msg,i) => {
-        if (!msg) return;
-        const key = stamp(msg);
-        if (!candidates.has(key)) candidates.set(key,[]);
-        candidates.get(key).push(i);
-      });
-      for (const mark of entries) {
-        const ids = candidates.get(mark.stamp) || [];
-        const same = ids.filter(i => excerpt(chat[i]) === mark.excerpt);
-        if (same.length === 1) result.set(mark.id,same[0]);
-        else if (ids.length === 1 && chat[ids[0]].send_date) result.set(mark.id,ids[0]);
-        else if (same.includes(mark.index)) result.set(mark.id,mark.index);
-      }
-      return result;
-    }
-    let list, chatNode, frame, subscriptions = [];
-    const selector = '[data-moon-message-bookmark]';
-    function decorate(row, marked) {
-      const bar = row.querySelector('.mes_buttons');
-      if (!bar) return;
-      let btn = bar.querySelector(selector);
-      if (!btn) {
-        btn = doc.createElement('button');
-        btn.type = 'button'; btn.dataset.moonMessageBookmark = '';
-        btn.className = 'mes_button'; btn.style.cssText = 'border:0;background:transparent;color:inherit;cursor:pointer';
-        bar.prepend(btn);
-      }
-      if (btn.getAttribute('aria-pressed') === String(!!marked)) return;
-      btn.textContent = marked ? '★' : '☆';
-      btn.title = marked ? '取消收藏' : '收藏这条消息';
-      btn.setAttribute('aria-label',btn.title);
-      btn.setAttribute('aria-pressed',String(!!marked));
-    }
-    function report(text) {
-      if (dialog?.open) status(text);
-      else if (host.toastr) host.toastr.info(text);
-      else host.alert(text);
-    }
-    function persist(ctx, entries) {
-      store(ctx).setItem(keyFor(ctx),JSON.stringify(entries));
-      sync();
-    }
-    function messageClick(event) {
-      const button = event.target.closest?.(selector);
-      if (!button) return;
-      event.stopPropagation();
-      const ctx = context();
-      if (!keyFor(ctx)) { report('请先打开一个聊天'); return; }
-      const i = Number(button.closest('.mes[mesid]')?.getAttribute('mesid'));
-      const msg = ctx.chat?.[i];
-      if (!msg) return;
-      try {
-        const entries = read(ctx), found = locate(ctx.chat,entries);
-        const existing = entries.find(m => found.get(m.id) === i);
-        if (existing) {
-          persist(ctx,entries.filter(mark => mark.id !== existing.id));
-          return;
-        } else {
-          entries.unshift({id:host.crypto.randomUUID?.() || Date.now()+'-'+Math.random(),index:i,
-            stamp:stamp(msg),excerpt:excerpt(msg),note:'',created:Date.now()});
-        }
-        persist(ctx,entries);
-      } catch (_) { report('书签未能保存，请检查浏览器存储空间。'); }
-    }
-    function render() {
-      if (!list || !list.parentElement.open) return;
-      list.replaceChildren();
-      const ctx = context(), key = keyFor(ctx);
-      if (!key) { list.textContent = '请先打开一个聊天'; return; }
-      let entries;
-      try { entries=read(ctx); } catch (_) { list.textContent='无法读取本聊天书签'; return; }
-      if (!entries.length) { list.textContent='点消息操作栏的 ☆ 收藏，再点 ★ 取消收藏。可在本列表编辑备注。'; return; }
-      const found = locate(ctx.chat,entries);
-      for (const mark of entries) {
-        const row=doc.createElement('article');
-        const title=doc.createElement('strong'), quote=doc.createElement('div'), time=doc.createElement('small');
-        title.textContent=mark.note || '未填写备注';
-        quote.textContent=mark.excerpt;
-        time.textContent='收藏于 '+new Date(mark.created).toLocaleString();
-        row.append(title,quote,time);
-        function action(label, callback) {
-          const btn=doc.createElement('button');
-          btn.type='button'; btn.textContent=label;
-          btn.onclick=async () => {
-            try {
-              const live=context();
-              if (keyFor(live)!==key) { render(); return; }
-              const all=read(live), item=all.find(m=>m.id===mark.id);
-              if (!item) { render(); return; }
-              await callback(live,all,item);
-            } catch (_) { report('书签操作未完成'); }
-          };
-          row.append(btn);
-          return btn;
-        }
-        const jump=action('跳到消息', async (live,all,item) => {
-          const i=locate(live.chat,[item]).get(item.id);
-          if (i === undefined) { render(); return; }
-          const query='#chat .mes[mesid="'+i+'"]';
-          if (!doc.querySelector(query)) {
-            const first=doc.querySelector('#chat .mes[mesid]');
-            const count=Math.max(1,Number(first?.getAttribute('mesid') ?? live.chat.length)-i);
-            await live.executeSlashCommandsWithOptions?.('/chat-render '+count);
-          }
-          const current=context();
-          if (disposed || keyFor(current)!==key) return;
-          const index=locate(current.chat,[item]).get(item.id);
-          const el=index===undefined ? null : doc.querySelector('#chat .mes[mesid="'+index+'"]');
-          if (!el) { report('消息暂未显示，请展开更早的聊天记录'); return; }
-          dialog.close(); el.scrollIntoView({block:'center'});
-          el.animate?.([{outline:'2px solid currentColor'},{outline:'2px solid transparent'}],{duration:1500});
-        });
-        if (!found.has(mark.id)) { jump.disabled=true; jump.textContent='原消息已删除或无法定位'; }
-        action('编辑备注',(live,all,item) => {
-          const note=host.prompt('编辑书签备注',item.note);
-          if (note!==null) { item.note=note.trim(); persist(live,all); }
-        });
-        action('移除',(live,all,item) => {
-          if (host.confirm('移除这条书签及其备注？')) persist(live,all.filter(m=>m.id!==item.id));
-        });
-        list.append(row);
-      }
-    }
-    const added=new Set();
-    let currentKey, markedStamps=new Set(), full=false;
-    const observer=new host.MutationObserver(records=>{
-      for(const record of records) {
-        for(const row of record.removedNodes) if(row.nodeType===1 && row.matches('.mes')) {queue();return;}
-        for(const row of record.addedNodes) if(row.nodeType===1 && row.matches('.mes')) added.add(row);
-      }
-      if(added.size) schedule();
-    });
-    function schedule() {
-      if (frame) return;
-      frame=host.requestAnimationFrame(()=>{
-        frame=0;
-        if(disposed) return;
-        const ctx=context();
-        if(full || currentKey!==keyFor(ctx) || doc.getElementById('chat')!==chatNode) {sync();return;}
-        for(const row of added) {
-          if(row.parentElement!==chatNode || !row.hasAttribute('mesid')) continue;
-          const msg=ctx?.chat?.[Number(row.getAttribute('mesid'))];
-          if(markedStamps.size && (!msg || markedStamps.has(stamp(msg)))) {sync();return;}
-          decorate(row,false);
-        }
-        added.clear();
-      });
-    }
-    function sync() {
-      added.clear(); full=false;
-      const next=doc.getElementById('chat');
-      if (next!==chatNode) {
-        observer.disconnect(); chatNode=next;
-        if (next) observer.observe(next,{childList:true});
-      }
-      const ctx=context();
-      let saved=[];
-      try { if (keyFor(ctx)) saved=read(ctx); } catch (_) {}
-      currentKey=keyFor(ctx);
-      markedStamps=new Set(saved.map(mark=>mark.stamp));
-      const marked=new Set(locate(ctx?.chat || [],saved).values());
-      chatNode?.querySelectorAll('.mes[mesid]').forEach(row=>decorate(row,marked.has(Number(row.getAttribute('mesid')))));
-      if (dialog?.open) render();
-    }
-    function queue() {
-      full=true; schedule();
-    }
-    function messageChanged(index) {
-      // A single edit or swipe in an unbookmarked chat needs only its own button.
-      if (markedStamps.size || !Number.isInteger(index) || index < 0) { queue(); return; }
-      const row = chatNode?.querySelector('.mes[mesid="'+index+'"]');
-      if (row) { added.add(row); schedule(); }
-    }
-    const ctx=context();
-    for (const name of ['CHAT_CHANGED','MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_SWIPED']) {
-      const event=(ctx?.eventTypes ?? ctx?.event_types)?.[name];
-      const fn = name==='MESSAGE_UPDATED' || name==='MESSAGE_SWIPED' ? messageChanged : queue;
-      if (event && ctx.eventSource) { ctx.eventSource.on(event,fn); subscriptions.push([ctx.eventSource,event,fn]); }
-    }
-    doc.addEventListener('click',messageClick);
-    sync();
-    return {render,bind(root){list=root.getElementById('moon-bookmark-list'); list.parentElement.addEventListener('toggle',render); render();},dispose(){
-      observer.disconnect(); host.cancelAnimationFrame(frame);
-      list?.parentElement?.removeEventListener('toggle',render);
-      list?.replaceChildren(); added.clear();
-      for (const [bus,event,fn] of subscriptions) bus.removeListener(event,fn);
-      doc.removeEventListener('click',messageClick);
-      doc.querySelectorAll(selector).forEach(btn=>btn.remove());
-    }};
-  }
-
-
   // Both the native extension drawer and the standalone dialog use this path.
   function setFlag(key,value) {
     if (disposed || !Object.prototype.hasOwnProperty.call(flags,key) || flags[key]===value) return;
@@ -2561,7 +1958,7 @@ button:disabled { opacity:.5; cursor:default; }
     if (key==='icons' || key==='size' || key==='caption') { updateIconControls(); return; }
     if (key==='bookmarks') {
       bookmarks?.dispose();
-      bookmarks=flags.bookmarks ? createBookmarks() : null;
+      bookmarks=flags.bookmarks ? createBookmarks(host, () => dialog, status) : null;
       if (shadow) bookmarks?.bind(shadow);
     }
     if (key==='strong') {
@@ -2603,426 +2000,6 @@ button:disabled { opacity:.5; cursor:default; }
     if (host?.[SINGLETON]?.dispose === dispose) delete host[SINGLETON];
   }
 
-  function createFontLibrary(win) {
-    const page = win.document;
-    const storeKey = 'moon-paper-font-library-v1';
-    const cache = new Map();
-
-    let state = { entries: [], active: '' };
-    let ui, request = 0, pendingFamilies, usedFaces = [], alias = '', status = '';
-    let activeId = '', choice = '', loading = false, pickedFile = null;
-    let fontContext;
-    function remoteFontConstructor() {
-      // 只为字体请求设置来源策略，酒馆页面的策略保持独立。
-      if (!fontContext) {
-        fontContext=page.createElement('iframe');
-        fontContext.hidden=true;
-        fontContext.setAttribute('aria-hidden','true');
-        fontContext.tabIndex=-1;
-        page.body.append(fontContext);
-        const meta=fontContext.contentDocument.createElement('meta');
-        meta.name='referrer'; meta.content='no-referrer';
-        fontContext.contentDocument.head.append(meta);
-      }
-      return fontContext.contentWindow.FontFace;
-    }
-    try {
-      const saved = JSON.parse(win.localStorage.getItem(storeKey) || 'null');
-      if (saved && Array.isArray(saved.entries)) {
-        state.entries = saved.entries.filter(e => e && ['id','url','family','name'].every(k => typeof e[k] === 'string'));
-        state.active = state.entries.some(e => e.id === saved.active) ? saved.active : '';
-      }
-    } catch (_) {}
-
-    function commit(entries, active) {
-      const next = { entries, active };
-      win.localStorage.setItem(storeKey, JSON.stringify(next));
-      state = next;
-    }
-    function urlOf(value, base) {
-      const url = new URL(value, base);
-      if (!['https:', 'http:'].includes(url.protocol)) throw Error('请输入 HTTP 或 HTTPS 字体链接。');
-      return url.href;
-    }
-    function inputUrl(text) {
-      const clean = text.trim().replace(/\\\r?\n/g, '\n').replace(/\\([:/])/g,'$1')
-        .replace(/&(?:#x0*20|#0*32|nbsp);/gi,' ').replace(/&quot;/gi,'"').replace(/&apos;/gi,"'").replace(/&amp;/gi,'&');
-      const pasted = clean.match(/@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)|"([^"]+)"|'([^']+)')/i);
-      try { return urlOf(pasted ? pasted.slice(1).find(Boolean) : clean); }
-      catch (_) { throw Error('请输入完整的字体文件或 CSS 链接。'); }
-    }
-    // 元数据与已有链接共用字体列表，文件数据保存在当前酒馆来源的 IndexedDB。
-    async function fileStore(method, id, data) {
-      if (!win.indexedDB) throw Error('当前浏览器没有启用本地字体存储。');
-      const db = await new Promise((resolve,reject)=>{
-        const open = win.indexedDB.open('moon-paper-font-files',1);
-        open.onupgradeneeded = ()=>open.result.createObjectStore('fonts');
-        open.onsuccess = ()=>resolve(open.result);
-        open.onerror = ()=>reject(open.error);
-      });
-      try {
-        return await new Promise((resolve,reject)=>{
-          const tx = db.transaction('fonts',method==='get' ? 'readonly' : 'readwrite');
-          const store = tx.objectStore('fonts');
-          const op = method==='put' ? store.put(data,id) : store[method](id);
-          tx.oncomplete = ()=>resolve(op.result);
-          tx.onabort = ()=>reject(tx.error || Error('字体文件存储失败。'));
-        });
-      } finally { db.close(); }
-    }
-    const sourceFor = url => 'url(' + JSON.stringify(url) + ')';
-    function directFont(url) {
-      let name = new URL(url).pathname.split('/').pop() || '网络字体';
-      try { name = decodeURIComponent(name); } catch (_) {}
-      name = name.replace(/\.(woff2?|ttf|otf)$/i, '') || '网络字体';
-      return new Map([[name, [{ src:sourceFor(url), desc:{} }]]]);
-    }
-    async function readFontSource(url, signal) {
-      if (cache.has(url)) return cache.get(url);
-      if (/\.(woff2?|ttf|otf)$/i.test(new URL(url).pathname)) return directFont(url);
-      const groups = new Map(), visited = new Set();
-      async function parseSheet(address, first) {
-        if (visited.has(address)) return;
-        visited.add(address);
-        const response = await win.fetch(address, {
-          credentials:'omit', referrerPolicy:'no-referrer',
-          headers:{Accept:'text/css,*/*;q=0.1'}, signal
-        });
-        if (!response.ok) throw Error('字体链接返回 HTTP ' + response.status + '。');
-        const base = response.url || address;
-        const buffer = await response.arrayBuffer();
-        const head = Array.from(new Uint8Array(buffer,0,Math.min(4,buffer.byteLength)));
-        const tag = String.fromCharCode(...head);
-        if (['wOF2','wOFF','OTTO','true'].includes(tag) || head.join(',') === '0,1,0,0') {
-          if (!first) throw Error('CSS 引用的样式表实际是字体文件。');
-          for (const [k,v] of directFont(address)) groups.set(k,v);
-          return;
-        }
-        let css = new TextDecoder().decode(buffer).replace(/\/\*[\s\S]*?\*\//g,'');
-        const imports = [];
-        css = css.replace(/@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^\s)]+))\s*\)|"([^"]+)"|'([^']+)')[^;]*;/gi,
-          (_,a,b,c,d,e) => { imports.push(urlOf(a||b||c||d||e,base)); return ''; });
-        for (const child of imports) await parseSheet(child,false);
-        const sheet = new win.CSSStyleSheet();
-        sheet.replaceSync(css);
-        function collect(rules) {
-          for (const rule of rules) {
-            if (rule.type === win.CSSRule.FONT_FACE_RULE) {
-              const get = key => rule.style.getPropertyValue(key).trim();
-              const family = get('font-family').replace(/^(['"])(.*)\1$/,'$2');
-              const raw = get('src');
-              if (!family || !raw) continue;
-              const src = raw.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi,
-                (_,a,b,c) => {
-                  const value = (a ?? b ?? c).trim();
-                  if (/^data:(?:font\/|application\/(?:font-|x-font-|octet-stream))[^,]*;base64,/i.test(value)) return sourceFor(value);
-                  return sourceFor(urlOf(value,base));
-                });
-              const desc = {};
-              for (const [prop,key] of [['font-style','style'],['font-weight','weight'],['font-stretch','stretch'],['unicode-range','unicodeRange']]) {
-                if (get(prop)) desc[key] = get(prop);
-              }
-              if (!groups.has(family)) groups.set(family,[]);
-              groups.get(family).push({src,desc});
-            } else if (rule.cssRules) collect(rule.cssRules);
-          }
-        }
-        collect(sheet.cssRules);
-      }
-      await parseSheet(url,true);
-      if (!groups.size) throw Error('链接中没有可用的字体声明，请使用字体文件或 @font-face 样式表。');
-      cache.set(url,groups);
-      return groups;
-    }
-
-    function paint() {
-      typography.setFont(alias, usedFaces);
-    }
-    function release() {
-      usedFaces.forEach(f=>page.fonts.delete(f));
-      usedFaces=[]; alias=''; activeId='';
-    }
-    const byId = id => state.entries.find(e=>e.id===id);
-    let controller;
-    function begin(message) {
-      controller?.abort();
-      controller = new win.AbortController();
-      loading = true; status=message; render();
-      return ++request;
-    }
-    function finish(token,message) {
-      if (token !== request) return;
-      loading=false; status=message; render();
-    }
-    function failure(e) {
-      if (e instanceof TypeError || e.name === 'TypeError' || e.name === 'NetworkError') {
-        return '字体加载失败，请检查链接是否可访问，以及字体站是否允许跨域加载。';
-      }
-      return e.message || '字体加载失败。';
-    }
-    async function use(entry, specs, token, importing, fileData) {
-      const familyAlias = 'PaperMoonWebFont'+token;
-      const Face = entry.kind==='file' ? win.FontFace : remoteFontConstructor();
-      const faces = specs.map(s => new Face(familyAlias,s.src,{...s.desc,display:'swap'}));
-      // 只验证一个常规字形分片，其余按页面实际用字加载。
-      const probe = faces.find(f=>f.style==='normal' && /^(normal|400)( |$)/.test(f.weight)) || faces[0];
-      await probe.load();
-      if (token !== request) return;
-      const entries = importing ? [...state.entries.filter(e=>e.id!==entry.id),entry] : state.entries;
-      if (fileData) await fileStore('put',entry.id,fileData);
-      try {
-        if (token !== request) {
-          if (fileData) await fileStore('delete',entry.id);
-          return;
-        }
-        commit(entries,entry.id);
-      } catch (e) {
-        if (fileData) await fileStore('delete',entry.id);
-        throw e;
-      }
-      release();
-      faces.forEach(f=>page.fonts.add(f));
-      usedFaces=faces; alias=familyAlias; activeId=entry.id; choice=entry.id;
-      paint(); pendingFamilies=null;
-      finish(token,'已应用「'+entry.name+'」');
-    }
-    async function select(id) {
-      if (!running) return;
-      choice=id;
-      pendingFamilies=null;
-      const token=begin('正在加载字体…');
-      try {
-        if (!id) {
-          commit(state.entries,''); release(); paint(); finish(token,'已恢复酒馆原字体'); return;
-        }
-        const entry=byId(id);
-        if (entry.kind==='file') {
-          const data=await fileStore('get',id);
-          if (token!==request) return;
-          if (!data) throw Error('本地字体文件已被清理，请重新选择文件。');
-          await use(entry,[{src:data,desc:{}}],token,false);
-          return;
-        }
-        const groups=await readFontSource(entry.url,controller.signal);
-        if(token!==request) return;
-        const specs=groups.get(entry.family);
-        if(!specs) throw Error('来源中的字体名称已变化，请重新导入。');
-        await use(entry,specs,token,false);
-      } catch(e) { finish(token,failure(e)); }
-    }
-    async function importUrl() {
-      if (!running) return;
-      const token=begin('正在解析字体链接…');
-      try {
-        if (pickedFile) {
-          const file=pickedFile;
-          if (!/\.(woff2?|ttf|otf)$/i.test(file.name)) throw Error('请选择 WOFF2、WOFF、TTF 或 OTF 字体文件。');
-          status='正在读取「'+file.name+'」…'; render();
-          const data=await file.arrayBuffer();
-          if (token!==request) return;
-          const family=file.name.replace(/\.[^.]+$/,'');
-          const name=field('name').value.trim() || family;
-          const id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-          await use({id,url:'',family,name,kind:'file'},[{src:data,desc:{}}],token,true,data);
-          if(token===request) {pickedFile=null;field('file').value='';field('name').value='';}
-          return;
-        }
-        const url=inputUrl(field('url').value);
-        const groups=await readFontSource(url,controller.signal);
-        if(token!==request) return;
-        if(groups.size>1 && pendingFamilies?.url!==url) {
-          pendingFamilies={url,groups};
-          field('family').replaceChildren(...Array.from(groups.keys(),n=>option(n,n)));
-          finish(token,'这个链接包含多个字体，请选择后导入。'); return;
-        }
-        const family=groups.size===1 ? groups.keys().next().value : field('family').value;
-        const existing=state.entries.find(e=>e.url===url && e.family===family);
-        const name=field('name').value.trim() || existing?.name || family;
-        const entry={id:existing?.id || ('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)), url,family,name};
-        await use(entry,groups.get(family),token,true);
-        if(token===request) {field('url').value='';field('name').value='';}
-      } catch(e) {finish(token,failure(e));}
-    }
-    const field = name=>ui.getElementById('moon-font-'+name);
-    function option(value,label) {
-      const node=page.createElement('option');
-      node.value=value; node.textContent=label; return node;
-    }
-    function render() {
-      if (!ui) return;
-      const picker=field('list');
-      picker.replaceChildren(option('','酒馆原字体'),...state.entries.map(e=>option(e.id,e.name)));
-      picker.value=choice;
-      field('status').textContent=status;
-      field('rename').disabled=loading || !picker.value;
-      field('remove').disabled=loading || !picker.value;
-      field('family-row').hidden=!pendingFamilies;
-      field('apply').disabled=loading;
-      field('pick').disabled=loading;
-    }
-    function attach(root) {
-      ui=root; typography.attach(root); render();
-      field('list').addEventListener('change',()=>select(field('list').value));
-      field('apply').addEventListener('click',importUrl);
-      field('pick').addEventListener('click',()=>field('file').click());
-      field('file').addEventListener('change',()=>{
-        const file=field('file').files[0];
-        if (!file) return;
-        pickedFile=file;pendingFamilies=null;field('url').value='';
-        status='已选择「'+file.name+'」，点「导入并应用」即可保存。';render();
-      });
-      field('url').addEventListener('input',()=>{
-        if(pickedFile) {pickedFile=null;field('file').value='';status='';render();}
-        if(pendingFamilies) {pendingFamilies=null;render();}
-      });
-      field('rename').addEventListener('click',()=>{
-        const entry=byId(field('list').value);
-        if(!entry) return;
-        const name=win.prompt('给这款字体起个名字',entry.name)?.trim();
-        if(!name) return;
-        try {commit(state.entries.map(e=>e.id===entry.id ? {...e,name} : e),state.active);status='已改名为「'+name+'」';}
-        catch(e){status=failure(e);}
-        render();
-      });
-      field('remove').addEventListener('click',async ()=>{
-        const entry=byId(field('list').value);
-        if(!entry || !win.confirm('从字体库移除「'+entry.name+'」？')) return;
-        try {
-          commit(state.entries.filter(e=>e.id!==entry.id),state.active===entry.id ? '' : state.active);
-          if (activeId===entry.id) {release();paint();}
-          choice=activeId;status='已移除「'+entry.name+'」';
-          if(entry.kind==='file') await fileStore('delete',entry.id);
-        }
-        catch(e){status=failure(e);}
-        render();
-      });
-    }
-    let running=prefs.fontOn;
-    choice=state.active;
-    if(running && state.active) select(state.active);
-    function setEnabled(on) {
-      if (on===running) return;
-      running=on;
-      request++; controller?.abort(); loading=false;
-      pendingFamilies=null; choice=state.active; status='';
-      if (!running) {
-        release(); paint(); fontContext?.remove(); fontContext=null;
-        cache.clear(); render();
-      } else if (state.active) select(state.active);
-      else render();
-    }
-    return {attach,setEnabled,dispose(){
-      request++; controller?.abort(); release(); paint(); fontContext?.remove(); ui=null; cache.clear();
-    }};
-  }
-
-  // Apply the same typography to document trees, open components and accessible frames.
-  function createTypography(page) {
-    const roots = new Map(), components = new Set();
-    let family = '', faces = [], italic = '';
-    const icons = ':is(.fa,.fas,.far,.fal,.fab,.fad,.fat,.fass,[class^="fa-"],[class*=" fa-"],[class*="material-icons"],[class*="material-symbols"],[class*="material-symbol"],.bi,.glyphicon,.iconfont,svg,svg *,math,math *)';
-    const text = ':not(' + icons + ')';
-    const emphasis = ':is(em,i,.italic,.italics,[style*="font-style: italic" i],[style*="font-style:italic" i],[style*="font-style: oblique" i],[style*="font-style:oblique" i])';
-    const thought = ':is(.mes_reasoning,.mes_reasoning_content,.reasoning-content,[data-role="reasoning-content"])';
-    function css(root) {
-      // Two IDs give these user-selected overrides precedence over themed control styles.
-      const scope = root.host ? '' : ':root ';
-      const priority = ':not(#moon-unused-a#moon-unused-b)';
-      let rules = '';
-      if (family) {
-        const stack = '"' + family + '", system-ui, sans-serif';
-        const vars = ['--mainFontFamily','--font-main','--font-code','--font-number','--font-label']
-          .map(key => key + ':' + stack + ' !important').join(';');
-        rules += (root.host ? ':host' : ':root') + '{' + vars + '}'
-          + scope + priority + text + '{font-family:' + stack + ' !important}';
-      }
-      if (italic) {
-        const ink = root === page && italic.startsWith('#') ? 'var(--moon-italic-text-color)' : italic;
-        if (italic.startsWith('#')) {
-          rules += (root.host ? ':host' : ':root') + '{--SmartThemeEmColor:' + ink + ' !important}';
-        }
-        const targets = [emphasis, thought, thought+' *', emphasis+' :where(span,a)'];
-        rules += targets.map(target => scope + target + priority + text).join(',')
-          + '{color:var(--pm-local-ink,' + ink + ') !important;-webkit-text-fill-color:currentColor !important}';
-      }
-      return rules;
-    }
-    function draw(root, item) {
-      const owner = root.ownerDocument || root;
-      if (!root.host && root !== page && item.faces !== faces) {
-        for (const face of item.faces) root.fonts.delete(face);
-        for (const face of faces) root.fonts.add(face);
-        item.faces = faces;
-      }
-      const rules = flags.strong ? priorityCSS(css(root)) : css(root);
-      if (item.style.textContent !== rules) item.style.textContent = rules;
-      if (!item.style.parentNode) (root.host ? root : owner.head || owner.documentElement).append(item.style);
-    }
-
-    function remove(root, item) {
-      item.style.remove();
-      for (const face of item.faces) root.fonts.delete(face);
-      roots.delete(root);
-    }
-    function prune() {
-      for (const [root,item] of roots) {
-        if (root === page) continue;
-        const parent = root.host || root.defaultView?.frameElement;
-        if (!parent?.isConnected || !roots.has(parent.getRootNode()) ||
-            (!root.host && parent.contentDocument !== root)) remove(root,item);
-      }
-    }
-    function add(root) {
-      if (roots.has(root)) return;
-      const owner = root.ownerDocument || root;
-      roots.set(root, {style:owner.createElement('style'), faces:[]});
-    }
-    // 仅切换字体时查询已有 iframe；不监听 DOM，也不遍历聊天后代。
-    function existingFrames() {
-      for (const root of roots.keys()) {
-        for (const frame of root.querySelectorAll('iframe')) {
-          try {
-            const child = frame.contentDocument;
-            if (child?.documentElement) add(child);
-          } catch (_) {}
-        }
-      }
-    }
-    function refresh(discoverFrames = false) {
-      if (!family && !italic) {
-        for (const [root,item] of roots) remove(root,item);
-        return;
-      }
-      prune();
-      add(page);
-      for (const root of components) {
-        if (root.host?.isConnected) add(root);
-        else components.delete(root);
-      }
-      if (discoverFrames) existingFrames();
-      for (const [root,item] of roots) draw(root,item);
-    }
-    return {
-      repaint() { refresh(); },
-      setFont(name,newFaces) {
-        if (family === name && faces === newFaces) return;
-        family = name; faces = newFaces; refresh(!!name);
-      },
-      setItalic(value) {
-        if (italic === value) return;
-        if (value.startsWith('#')) page.documentElement.style.setProperty('--moon-italic-text-color',value);
-        else page.documentElement.style.removeProperty('--moon-italic-text-color');
-        italic = value; refresh();
-      },
-      // 本脚本的面板由创建者明确注册，不依赖扫描发现。
-      attach(root) {
-        components.add(root);
-        if (!family && !italic) return;
-        add(root); draw(root,roots.get(root));
-      }
-    };
-  }
-
   let fonts, typography;
   function initialize() {
     if (host || disposed) return !!host;
@@ -3031,12 +2008,12 @@ button:disabled { opacity:.5; cursor:default; }
     doc = host.document;
     host[SINGLETON]?.dispose?.();
     host[SINGLETON] = { dispose };
-    typography=createTypography(doc);
+    typography=createTypography(doc, flags);
     loadVerse();
     loadPrefs();
     lastSaved = JSON.stringify(prefs);
-    fonts=createFontLibrary(host);
-    if (flags.bookmarks) bookmarks=createBookmarks();
+    fonts=createFontLibrary(host, typography, prefs.fontOn);
+    if (flags.bookmarks) bookmarks=createBookmarks(host, () => dialog, status);
     for (const key of Object.keys(COLORS)) themeDefaults[key] = getThemeHex(key);
     if (savedEnabled) turnOn();
     return true;
