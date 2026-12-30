@@ -1,4 +1,4 @@
-import { getHostContext } from './compat.js?v=1.4.1';
+import { getHostContext } from './compat.js?v=1.4.2';
 
 export function createBookmarks(host, getDialog, status) {
   const doc = host.document;

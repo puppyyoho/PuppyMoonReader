@@ -1,6 +1,6 @@
-import { iconOptions } from './icons.js?v=1.4.1';
-import { worldOptions } from './world.js?v=1.4.1';
-import { AMBIENT_MODES, BOLD_EMPHASIS_STYLES, QUOTE_STYLES, COLOR_TABS } from './preferences.js?v=1.4.1';
+import { iconOptions } from './icons.js?v=1.4.2';
+import { worldOptions } from './world.js?v=1.4.2';
+import { AMBIENT_MODES, BOLD_EMPHASIS_STYLES, QUOTE_STYLES, COLOR_TABS } from './preferences.js?v=1.4.2';
 
 export function panelMarkup() {
   const ambientButtons = AMBIENT_MODES.map(([key, label, desc]) =>
@@ -286,12 +286,15 @@ button:disabled { opacity:.5; cursor:default; }
       <details class="fold-box">
         <summary><span>阅读排版微调（字号 / 行距 / 墨色浓淡）</span></summary>
         <div class="fold-body">
-          <div class="setting"><div class="caption"><label for="moon-fontSize">正文缩放比例</label><output id="value-fontSize"></output></div>
-            <input type="range" id="moon-fontSize" min="85" max="130" step="1"></div>
-          <div class="setting"><div class="caption"><label for="moon-lineHeight">正文行高</label><output id="value-lineHeight"></output></div>
-            <input type="range" id="moon-lineHeight" min="150" max="240" step="5"></div>
-          <div class="setting"><div class="caption"><label for="moon-inkWeight">墨色浓淡（宋体凝练加粗）</label><output id="value-inkWeight"></output></div>
-            <input type="range" id="moon-inkWeight" min="0" max="35" step="1"></div>
+          <div class="toggle-item"><label for="moon-typesetting-on">启用阅读排版</label><input type="checkbox" id="moon-typesetting-on" aria-controls="moon-typesetting-tools"></div>
+          <div id="moon-typesetting-tools">
+            <div class="setting"><div class="caption"><label for="moon-fontSize">正文缩放比例</label><output id="value-fontSize"></output></div>
+              <input type="range" id="moon-fontSize" min="85" max="130" step="1"></div>
+            <div class="setting"><div class="caption"><label for="moon-lineHeight">正文行高</label><output id="value-lineHeight"></output></div>
+              <input type="range" id="moon-lineHeight" min="150" max="240" step="5"></div>
+            <div class="setting"><div class="caption"><label for="moon-inkWeight">墨色浓淡（宋体凝练加粗）</label><output id="value-inkWeight"></output></div>
+              <input type="range" id="moon-inkWeight" min="0" max="35" step="1"></div>
+          </div>
         </div>
       </details>
 

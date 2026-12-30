@@ -13,7 +13,8 @@ assert.ok(start>0);
 const entry = index.slice(start,index.indexOf('</form>',start))+'</form></div>';
 const toolbar = index.slice(index.indexOf('<div id="world_popup">'),index.indexOf('<div id="world_popup_entries_list">'));
 const styles = ['css/fontawesome.min.css','css/solid.min.css','style.css','css/st-tailwind.css','css/world-info.css','css/mobile-styles.css','extension/style.css'];
-const phone = process.argv.includes('--mobile');
+const colors = process.argv.includes('--colors');
+const phone = colors || process.argv.includes('--mobile');
 const wrapped = process.argv.includes('--wrapped');
 const fixture = `<!doctype html><html><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -101,12 +102,13 @@ async function run() {
   await page.waitForFunction(()=>!!window.PuppyMoon,null,{timeout:5000});
   await page.evaluate(()=>document.fonts.ready);
   const list=page.locator('#world_popup_entries_list');
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(colors?10000:4000);
   const popup=page.locator('#world_popup');
   const row=list.locator('.world_entry').nth(1);
   const title=row.locator('[data-field=comment]');
   if (phone) {
-    await checkPhone(page,popup,list,row,title);
+    if (colors) await checkColors(page,popup);
+    else await checkPhone(page,popup,list,row,title);
     assert.deepEqual(errors,[]);
     return;
   }
@@ -197,9 +199,26 @@ async function run() {
     el.value='窗前明月'; el.dispatchEvent(new Event('input',{bubbles:true}));
   });
   await page.locator('#moon-enabled').check();
-  await page.locator('#moon-fontSize').evaluate(el=>{
-    el.value=115; el.dispatchEvent(new Event('input',{bubbles:true}));
+  await page.getByText(/阅读排版微调/).click();
+  const typesetting=page.locator('#moon-typesetting-on');
+  assert.ok(await typesetting.isChecked());
+  for (const [name,value] of Object.entries({fontSize:115,lineHeight:205,inkWeight:15})) {
+    await page.locator('#moon-'+name).fill(String(value));
+  }
+  await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--moon-ink-stroke')==='0.15px');
+  const typography=()=>page.evaluate(()=>{
+    const root=document.documentElement;
+    return [root.classList.contains('moon-typo-custom-on'),...['--moon-typo-size','--moon-typo-lh','--moon-ink-stroke'].map(key=>root.style.getPropertyValue(key))];
   });
+  assert.deepEqual(await typography(),[true,'115%','2.05','0.15px']);
+  await typesetting.uncheck();
+  assert.deepEqual(await typography(),[false,'','','']);
+  assert.equal(await page.locator('#moon-typesetting-tools').isVisible(),false);
+  assert.ok(await page.locator('#moon-enabled').isChecked());
+  assert.equal(await page.locator('#moon-preview-box').evaluate(el=>el.style.fontSize),'');
+  await typesetting.check();
+  assert.deepEqual(await typography(),[true,'115%','2.05','0.15px']);
+  await typesetting.uncheck();
   await page.getByText('配置备份与恢复',{exact:true}).click();
   const pending=page.waitForEvent('download',{timeout:5000});
   await page.locator('#pm-export').click();
@@ -207,6 +226,8 @@ async function run() {
   const file=await download.path();
   const saved=readFileSync(file,'utf8');
   assert.equal(JSON.parse(saved).flags.caption,'月亮');
+  assert.equal(JSON.parse(saved).prefs.typesettingOn,false);
+  await typesetting.check();
   assert.ok(!saved.includes('private message'));
   await page.locator('#pm-world').uncheck();
   await page.locator('#pm-world').check();
@@ -226,6 +247,10 @@ async function run() {
   assert.equal(await list.getAttribute('data-pmw'),'orbit');
   assert.equal(await page.locator('#moon-enabled').isChecked(),true);
   assert.equal(await page.locator('#moon-font-on').isChecked(),false);
+  assert.equal(await typesetting.isChecked(),false);
+  assert.deepEqual(await typography(),[false,'','','']);
+  await typesetting.check();
+  assert.deepEqual(await typography(),[true,'115%','2.05','0.15px']);
   assert.equal(await page.locator('#moon-fontSize').inputValue(),'115');
   assert.equal(await page.locator('#moon-verse-shared').inputValue(),'窗前明月');
   await page.locator('#pm-bookmarks').uncheck();
@@ -282,6 +307,80 @@ async function run() {
   console.log('Browser checks passed');
 }
 
+// Use the actual wallpaper sampler and settings. Changing the layout must not
+// change the palette, and a wallpaper change must not require reopening the book.
+async function checkColors(page,popup) {
+  const setSync=async enabled=>{
+    await page.evaluate(()=>window.PuppyMoon.open());
+    await page.locator('#moon-enabled').setChecked(enabled);
+    await page.evaluate(()=>document.querySelector('dialog').close());
+  };
+  const wallpaper=async (from,to)=>page.evaluate(([from,to])=>{
+    const bg=document.getElementById('bg1') || document.createElement('div');
+    bg.id='bg1';
+    bg.style.cssText='position:fixed;inset:0;z-index:-1;background-size:cover';
+    if (!bg.isConnected) document.body.prepend(bg);
+    const canvas=document.createElement('canvas');
+    canvas.width=240; canvas.height=400;
+    const ctx=canvas.getContext('2d');
+    const gradient=ctx.createLinearGradient(0,0,240,400);
+    gradient.addColorStop(0,from); gradient.addColorStop(1,to);
+    ctx.fillStyle=gradient; ctx.fillRect(0,0,240,400);
+    bg.style.backgroundImage='url('+canvas.toDataURL()+')';
+  },[from,to]);
+  await wallpaper('#bfdecc','#fff0dc');
+  await setSync(true);
+  for (const mode of ['light','dark','preset','theme']) {
+    if (mode==='dark') await wallpaper('#182438','#452843');
+    if (mode==='preset') {
+      await page.evaluate(()=>window.PuppyMoon.open());
+      await page.locator('[data-ambient-mode=yan]').evaluate(b=>b.click());
+      await page.evaluate(()=>document.querySelector('dialog').close());
+    }
+    if (mode==='theme') await setSync(false);
+    await page.waitForFunction(mode=>{
+      const html=document.documentElement;
+      if (mode==='theme') return !html.style.getPropertyValue('--moon-native-accent');
+      const ink=html.style.getPropertyValue('--moon-native-ink');
+      return ink && (Number(ink.match(/\d+/)[0])>128)===(mode==='dark');
+    },mode);
+    for (const style of ['paper','jade','white','orbit','rose','mist']) {
+      await popup.locator('.pmw-skin select').selectOption(style);
+      const result=await popup.evaluate((el,mode)=>{
+        const get=(sel,pseudo)=>getComputedStyle(el.querySelector(sel),pseudo);
+        const probe=document.createElement('span');
+        el.append(probe);
+        const value=name=>{
+          probe.style.setProperty('background-color','var(--'+name+')','important');
+          return getComputedStyle(probe).backgroundColor;
+        };
+        const ink=value(mode==='theme'?'SmartThemeBodyColor':'moon-native-ink');
+        const accent=value(mode==='theme'?'SmartThemeQuoteColor':'moon-native-accent');
+        const surface=value(mode==='theme'?'SmartThemeBlurTintColor':'moon-native-surface');
+        const row=el.querySelector('.pmw-line');
+        row.append(probe);
+        const rowSurface=value('wi-surface');
+        probe.remove();
+        const toggle=get('[role=switch]','::before');
+        const problems=[];
+        for (const sel of ['.pmw-name strong','.pmw-line [data-field=comment]','.pmw-filter']) {
+          if (get(sel).color!==ink) problems.push([sel,get(sel).color,ink]);
+        }
+        for (const [sel,key] of [['.pmw-hills stop','stopColor'],['.pmw-stars g','stroke'],['.pmw-logo svg','stroke']]) {
+          if (get(sel)[key]!==accent) problems.push([sel,get(sel)[key],accent]);
+        }
+        if (![toggle.backgroundColor,toggle.color].includes(accent)) problems.push(['switch',toggle.backgroundColor,toggle.color,accent]);
+        if (mode!=='theme' && getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)') problems.push(['opaque popup']);
+        if (rowSurface!==surface) problems.push(['surface',rowSurface,surface]);
+        return problems;
+      },mode);
+      assert.deepEqual(result,[],mode+' '+style+' '+JSON.stringify(result));
+      if (process.env.PREVIEW && mode!=='theme') await popup.screenshot({path:resolve(process.env.PREVIEW,style+'-'+mode+'.png')});
+    }
+    console.log('6 layouts follow',mode);
+  }
+}
+
 // Run with --mobile for each client, plus --wrapped on SillyTavern to exercise
 // a combined toolbar and a theme wrapping the native controls in another div.
 async function checkPhone(page,popup,list,row,title) {
@@ -311,6 +410,36 @@ async function checkPhone(page,popup,list,row,title) {
           range.selectNodeContents(title);
           const first=range.getClientRects()[0];
           const center=first.top+first.height/2;
+          // These Chinese titles should fill each line before wrapping.
+          // The last line may be any length, but must still start on the left.
+          const lines=[...range.getClientRects()];
+          const box=title.getBoundingClientRect();
+          const fontSize=parseFloat(getComputedStyle(title).fontSize);
+          for (const [i,line] of lines.entries()) {
+            if (Math.abs(line.left-box.left)>1) issues.push(['title start',title.textContent,line.left,box.left]);
+            if (i<lines.length-1 && box.right-line.right>=fontSize+1)
+              issues.push(['early wrap',title.textContent,box.right-line.right]);
+          }
+          // Check the glyphs, not just their buttons. The label and order
+          // start together, the numbers sit under the switch and menu.
+          const textBox=selector=>{
+            range.selectNodeContents(head.querySelector(selector));
+            return range.getBoundingClientRect();
+          };
+          const middle=r=>r.left+r.width/2;
+          const state=textBox('[data-state] span');
+          const order=head.querySelector('[data-field=order]');
+          if (getComputedStyle(order).position!=='absolute') {
+            const fields=['[data-field=order] small','[data-field=order] span','[data-field=probability] span'];
+            const centers=fields.map(sel=>{const box=textBox(sel);return box.top+box.height/2;});
+            if (Math.max(...centers)-Math.min(...centers)>1) issues.push(['parameter row',centers]);
+            const delta=state.left-textBox('[data-field=order] small').left;
+            if (state.width && Math.abs(delta)>1) issues.push(['strategy / order',delta]);
+            const offset=middle(head.querySelector('[role=switch]').getBoundingClientRect())-middle(textBox('[data-field=order] span'));
+            if (Math.abs(offset)>1) issues.push(['switch / order',offset]);
+          }
+          const probability=middle(head.querySelector('.pmw-more').getBoundingClientRect())-middle(textBox('[data-field=probability] span'));
+          if (Math.abs(probability)>1) issues.push(['menu / probability',probability]);
           for (const [i,key] of selectors.entries()) {
             const r=head.querySelector(key)?.getBoundingClientRect();
             if (!r?.width) continue;
@@ -382,6 +511,19 @@ async function checkPhone(page,popup,list,row,title) {
     }
     console.log('6 mobile styles passed',width);
   }
+  await page.setViewportSize({width:360,height:844});
+  await row.locator('textarea[name=comment]').evaluate(node=>{
+    node.value='南境';
+    node.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  assert.ok(await title.evaluate(button=>{
+    const range=document.createRange();
+    range.selectNodeContents(button);
+    const rect=range.getBoundingClientRect();
+    const style=getComputedStyle(button);
+    const box=button.getBoundingClientRect();
+    return rect.width<=parseFloat(style.fontSize)*2.1 && Math.abs(box.left-rect.left)<=1 && box.height<2*parseFloat(style.lineHeight);
+  }),'Short titles must sit on the left without extra spacing or a blank second line');
   await row.locator('[role=switch]').tap();
   await row.locator('[role=switch][aria-checked=false]').waitFor();
   await row.locator('.pmw-more').tap();

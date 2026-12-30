@@ -1,9 +1,9 @@
-import { createPalette } from './palette.js?v=1.4.1';
-import { mountIsland } from './island.js?v=1.4.1';
-import { bindCaption, iconOptions, styles, iconSize, updateSizeControl } from './icons.js?v=1.4.1';
-import { mountBottom } from './bottom.js?v=1.4.1';
-import { mountWorld, worldOptions, knownWorldStyle } from './world.js?v=1.4.1';
-import { getHostContext, mountFallbackSheet } from './compat.js?v=1.4.1';
+import { createPalette } from './palette.js?v=1.4.2';
+import { mountIsland } from './island.js?v=1.4.2';
+import { bindCaption, iconOptions, styles, iconSize, updateSizeControl } from './icons.js?v=1.4.2';
+import { mountBottom } from './bottom.js?v=1.4.2';
+import { mountWorld, worldOptions, knownWorldStyle } from './world.js?v=1.4.2';
+import { getHostContext, mountFallbackSheet } from './compat.js?v=1.4.2';
 
 const key = 'PuppyMoonReader';
 

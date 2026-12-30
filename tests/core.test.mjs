@@ -27,6 +27,16 @@ test('default and legacy reading preferences',()=>{
   assert.equal(legacy.paperOpacity,0);
 });
 
+test('reading layout can be disabled without losing settings or rejecting older backups',()=>{
+  const file=sample();
+  delete file.prefs.typesettingOn;
+  assert.equal(validateBackup(file).prefs.typesettingOn,true);
+  file.prefs.typesettingOn=false;
+  assert.deepEqual(validateBackup(file).prefs,file.prefs);
+  file.prefs.typesettingOn='false';
+  assert.throws(()=>validateBackup(file));
+});
+
 test('both icon limits, defaults and text conversion',()=>{
   assert.equal(iconSize('line',30),30);
   assert.equal(iconSize('text',30),20);

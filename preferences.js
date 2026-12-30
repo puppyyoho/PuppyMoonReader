@@ -5,7 +5,7 @@ export const DEFAULTS = Object.freeze({
   sceneBlur: 0,
   mode: 'auto', // auto | dark | xuan | zhu | yan
   memoryOn: true,
-  fontOn: true, colorsOn: true,
+  fontOn: true, colorsOn: true, typesettingOn: true,
   textMode: 'wallpaper',
   readingPaper: false,
   paperOpacity: 55,
@@ -128,6 +128,7 @@ export function normalizePrefs(stored = {}) {
     prefs.memoryOn = stored.memoryOn !== false;
     prefs.fontOn = stored.fontOn !== false;
     prefs.colorsOn = stored.colorsOn !== false;
+    prefs.typesettingOn = stored.typesettingOn !== false;
     prefs.autoPaper = stored.autoPaper !== false;
     readTextOptions(stored,prefs);
     prefs.boldEmphasis = BOLD_EMPHASIS_STYLES.some(([id]) => id === stored.boldEmphasis) ? stored.boldEmphasis : DEFAULTS.boldEmphasis;

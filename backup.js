@@ -1,6 +1,6 @@
-import { DEFAULTS, COLORS, normalizePrefs, normalizeHex } from './preferences.js?v=1.4.1';
-import { styles, iconSize } from './icons.js?v=1.4.1';
-import { knownWorldStyle } from './world.js?v=1.4.1';
+import { DEFAULTS, COLORS, normalizePrefs, normalizeHex } from './preferences.js?v=1.4.2';
+import { styles, iconSize } from './icons.js?v=1.4.2';
+import { knownWorldStyle } from './world.js?v=1.4.2';
 
 const toggles = ['world','island','motion','strong','bottom','hover','bookmarks'];
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -28,6 +28,8 @@ export function validateBackup(input) {
   Object.assign(settings, {icons:flags.icons, size:flags.size, caption:flags.caption.trim()});
   const appearance = normalizePrefs(prefs);
   for (const key of Object.keys(DEFAULTS)) {
+    // Backups before 1.4.2 always applied saved typesetting with wallpaper sync.
+    if (key === 'typesettingOn' && !Object.hasOwn(prefs,key)) continue;
     const value = prefs[key];
     if (key in COLORS && typeof value === 'string') check(!!normalizeHex(value));
     else check(appearance[key] === value);

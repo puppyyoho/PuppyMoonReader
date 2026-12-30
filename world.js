@@ -141,16 +141,16 @@ function mountEntry(row) {
 
 const landscape = `<svg class="pmw-hills" viewBox="0 0 460 170" aria-hidden="true" preserveAspectRatio="xMaxYMax meet">
 <defs>
-<linearGradient id="pmw-haze" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8fa695"/><stop offset="1" stop-color="#d8dbc7" stop-opacity=".2"/></linearGradient>
-<linearGradient id="pmw-hill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#668571"/><stop offset="1" stop-color="#ccd4bd"/></linearGradient>
+<linearGradient id="pmw-haze" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".6"/><stop offset="1" stop-color="currentColor" stop-opacity=".04"/></linearGradient>
+<linearGradient id="pmw-hill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".25"/></linearGradient>
 <filter id="pmw-crag" x="-10%" width="120%"><feTurbulence type="fractalNoise" baseFrequency=".093 .18" numOctaves="4" seed="43" result="f"/><feDisplacementMap in="SourceGraphic" in2="f" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter>
 </defs>
-<circle cx="314" cy="62" r="34" fill="#e6c48a" opacity=".75"/>
+<circle cx="314" cy="62" r="34" fill="currentColor" opacity=".45"/>
 <path d="M0 126 55 113 107 98 146 100 181 79 200 85 226 64 252 74 277 95 304 101 348 79 370 83 424 45 481 61V164H0Z" filter="url(#pmw-crag)" fill="url(#pmw-haze)" opacity=".52"/>
 <path d="M12 148 Q92 111 125 119L159 105 176 111 202 90 223 88 267 105 307 113 334 92 371 76 394 85 443 52 488 63V166H0Z" fill="url(#pmw-haze)" filter="url(#pmw-crag)" opacity=".74"/>
 <path d="M45 156 130 133 158 134 218 114 254 122 302 125 350 100 370 105 410 89 427 95 471 79V179H0Z" fill="url(#pmw-hill)" opacity=".72" filter="url(#pmw-crag)"/>
 <path d="M131 168 200 148 231 150 271 138 294 141 333 127 360 131 392 118 441 105 472 85V184Z" fill="url(#pmw-hill)" filter="url(#pmw-crag)" opacity=".84"/>
-<g stroke="#696b56" stroke-width="1.9" fill="none" stroke-linecap="round"><path d="M205 44q8-1 12 5 3-7 11-9M243 31q5 0 8 4 3-5 9-6M255 56q4-1 7 2 2-4 7-5"/></g>
+<g stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"><path d="M205 44q8-1 12 5 3-7 11-9M243 31q5 0 8 4 3-5 9-6M255 56q4-1 7 2 2-4 7-5"/></g>
 </svg>`;
 
 // Keep the real search, new entry and pagination controls. Collapsing the tools
@@ -168,7 +168,7 @@ function mountToolbar(list, signal, filterPage, chooseStyle) {
     banner.className = 'pmw-banner';
     banner.innerHTML = landscape + `
       <button type="button" class="pmw-book" aria-expanded="false" title="切换世界书和管理工具">
-        <span class="pmw-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="white" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6.5Q7 3 2 5v14q5-2 10 1.5Q17 17 22 19V5q-5-2-10 1.5Zm0 0v14"/></svg></span>
+        <span class="pmw-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6.5Q7 3 2 5v14q5-2 10 1.5Q17 17 22 19V5q-5-2-10 1.5Zm0 0v14"/></svg></span>
         <span class="pmw-name"><small>世界书管理 ⌄</small><strong></strong></span>
       </button>
       <span class="pmw-count"></span>
@@ -180,10 +180,10 @@ function mountToolbar(list, signal, filterPage, chooseStyle) {
         <select aria-label="切换世界书样式">${worldOptions}</select>
       </label>
       <svg class="pmw-stars" aria-hidden="true" viewBox="0 0 200 88" fill="none">
-        <g stroke="#d8b982" stroke-width=".7"><ellipse cx="99" cy="48" rx="83" ry="16" transform="rotate(-19 99 48)" opacity=".67"/>
+        <g stroke="currentColor" stroke-width=".7"><ellipse cx="99" cy="48" rx="83" ry="16" transform="rotate(-19 99 48)" opacity=".67"/>
         <ellipse cx="99" cy="48" rx="63" ry="24" transform="rotate(22 99 48)" opacity=".32"/>
         <circle cx="99" cy="48" r="31" stroke-dasharray="1 3" opacity=".72"/></g>
-        <g fill="#f3d7a0"><path d="M104 28a21 21 0 1 0 15 30 21 21 0 0 1-15-30"/>
+        <g fill="currentColor"><path d="M104 28a21 21 0 1 0 15 30 21 21 0 0 1-15-30"/>
         <circle cx="46" cy="51" r="2.6"/><circle cx="158" cy="41" r="2"/>
         <path d="M140 5q0 9-7 9 7 0 7 9 0-9 7-9-7 0-7-9M57 13q0 6-5 6 5 0 5 6 0-6 5-6-5 0-5-6M174 57q0 7-6 7 6 0 6 7 0-7 6-7-6 0-6-7"/></g>
       </svg>`;

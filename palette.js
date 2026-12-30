@@ -1,10 +1,10 @@
-import { createFontLibrary, createTypography } from './fonts.js?v=1.4.1';
-import { createBookmarks } from './bookmarks.js?v=1.4.1';
-import { panelMarkup } from './panel.js?v=1.4.1';
-import { bindBackup, saveBackupValues } from './backup.js?v=1.4.1';
-import { DEFAULTS, COLORS, COLOR_TABS, BOLD_EMPHASIS_STYLES, AMBIENT_MODES, PRESET_THEMES, QUOTE_STYLES, normalizeHex, normalizePrefs } from './preferences.js?v=1.4.1';
-import { bindCaption, updateSizeControl, renderIconPreview } from './icons.js?v=1.4.1';
-import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.4.1';
+import { createFontLibrary, createTypography } from './fonts.js?v=1.4.2';
+import { createBookmarks } from './bookmarks.js?v=1.4.2';
+import { panelMarkup } from './panel.js?v=1.4.2';
+import { bindBackup, saveBackupValues } from './backup.js?v=1.4.2';
+import { DEFAULTS, COLORS, COLOR_TABS, BOLD_EMPHASIS_STYLES, AMBIENT_MODES, PRESET_THEMES, QUOTE_STYLES, normalizeHex, normalizePrefs } from './preferences.js?v=1.4.2';
+import { bindCaption, updateSizeControl, renderIconPreview } from './icons.js?v=1.4.2';
+import { canMix, layered, priorityCSS, getHostContext } from './compat.js?v=1.4.2';
 
 export function createPalette(flags, change) {
   const MENU_ID = 'moon-wallpaper-wand-entry-v13';
@@ -195,7 +195,14 @@ export function createPalette(flags, change) {
     return null;
   }
   function readWallpaper(node = wallpaperElement()) {
-    return node ? parseUrl(host.getComputedStyle(node).backgroundImage) : '';
+    if (!node) return '';
+    // While the host transitions, computed style can still be the old image.
+    // In strong mode use the same source we mirror in syncWallpaperSource.
+    const inline = enabled && flags.strong && parseUrl(node.style.backgroundImage);
+    if (inline) {
+      try { return new URL(inline, doc.baseURI).href; } catch { /* fall back to the resolved CSS */ }
+    }
+    return parseUrl(host.getComputedStyle(node).backgroundImage);
   }
 
   function cssUrl(value) {
@@ -781,9 +788,9 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     return contrast(0, light) >= contrast(1, light) ? [0,0,0] : [255,255,255];
   }
 
-  function softenInk(ink, bg, amount, minimum) {
+  function softenInk(ink, bg, amount, minimum, toward = bg) {
     for (let blend = amount; blend > 0; blend -= .025) {
-      const muted = mix(ink, bg, blend);
+      const muted = mix(ink, toward, blend);
       if (contrast(luminance(muted), luminance(bg)) >= minimum) return muted;
     }
     return ink;
@@ -837,6 +844,11 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (dialog?.open) updateQuotePreview();
   }
   function applyTypesetting(html) {
+    if (!prefs.typesettingOn || !enabled) {
+      html.classList.remove('moon-typo-custom-on');
+      for (const key of ['--moon-typo-size','--moon-typo-lh','--moon-ink-stroke']) html.style.removeProperty(key);
+      return;
+    }
     const hasTypoCustom = prefs.fontSize !== 100 || prefs.lineHeight !== 190 || prefs.inkWeight > 0;
     html.style.setProperty('--moon-typo-size', `${prefs.fontSize}%`);
     html.style.setProperty('--moon-typo-lh', String((prefs.lineHeight / 100).toFixed(2)));
@@ -974,6 +986,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     const ink = uiInk(surface);
     // Keep the image visible. Add wash only when the lighter or darker sampled areas need it.
     const muted = softenInk(ink, surface, .20, 4.5);
+    const accent = softenInk(ink, surface, .75, 4.5, preset ? base : scene?.accent || sampled);
     const extremes = scene ? [scene.tones[0], scene.tones[4]] : [[0,0,0],[255,255,255]];
     let wash = .10 + prefs.veil / 100;
     while (wash < .94 && extremes.some(tone =>
@@ -994,6 +1007,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       '--moon-native-surface': surface,
       '--moon-native-ink': ink,
       '--moon-native-muted': muted,
+      '--moon-native-accent': accent,
       '--moon-menu-ink': menuInk,
       '--moon-bar-ink': topInk,
       '--moon-bar-tint': topTint,
@@ -1104,7 +1118,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
         '--moon-paper-image', '--moon-paper-veil','--moon-bar-tint','--moon-bar-edge','--moon-bar-wash',
         '--moon-composer-bg','--moon-composer-min-opacity',
         '--moon-book-title','--moon-book-note','--moon-book-meta','--moon-book-rule',
-        '--moon-native-surface','--moon-native-ink','--moon-native-muted','--moon-native-wash','--moon-menu-ink','--moon-bar-ink','--moon-send-ink',
+        '--moon-native-surface','--moon-native-ink','--moon-native-muted','--moon-native-accent','--moon-native-wash','--moon-menu-ink','--moon-bar-ink','--moon-send-ink',
         '--moon-ui-control-color', '--moon-ui-menu-color', '--moon-ui-hover-color',
         '--moon-ui-selected-color', '--moon-ui-border-color',
         '--moon-scene-blur', '--moon-paper-grain', '--moon-typo-size', '--moon-typo-lh', '--moon-ink-stroke',
@@ -1360,6 +1374,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
     if (mem) mem.checked = prefs.memoryOn;
     shadow.getElementById('moon-font-on').checked=prefs.fontOn;
     shadow.getElementById('moon-colors-on').checked=prefs.colorsOn;
+    shadow.getElementById('moon-typesetting-on').checked=prefs.typesettingOn;
+    shadow.getElementById('moon-typesetting-tools').hidden=!prefs.typesettingOn;
     shadow.getElementById('moon-library').hidden=!prefs.fontOn;
     for (const id of ['moon-ink-tools','moon-text-mode','moon-ornaments']) shadow.getElementById(id).hidden=!prefs.colorsOn;
     shadow.getElementById('moon-ink-title').textContent=prefs.colorsOn ? '文字配色与阅读底' : '阅读底';
@@ -1636,6 +1652,15 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
         setFlag(e.target.dataset.pm,e.target.checked);
         return;
       }
+      if (id === 'moon-typesetting-on') {
+        flushAppearance();
+        prefs.typesettingOn=e.target.checked;
+        applyTypesetting(doc.documentElement);
+        savePrefs(); updateControls();
+        status(!prefs.typesettingOn ? '已恢复主题排版，微调数值已保留' :
+          enabled ? '已开启阅读排版' : '开启壁纸同步后应用阅读排版');
+        return;
+      }
       if (id === 'moon-font-on' || id === 'moon-colors-on') {
         flushAppearance();
         if (id === 'moon-font-on') {
@@ -1809,7 +1834,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
         try {
           const parsed = JSON.parse(raw);
           if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Object.keys(DEFAULTS).some(k=>k in parsed)) throw new Error('参数无效');
-          applyStoredPrefs({...parsed,fontOn:prefs.fontOn,colorsOn:prefs.colorsOn});
+          applyStoredPrefs({...parsed,fontOn:prefs.fontOn,colorsOn:prefs.colorsOn,typesettingOn:prefs.typesettingOn});
           savePrefs(); applyExtraAppearance(true); updateControls();
           if (enabled) updatePanelBlurOnly();
           status('配色方案导入成功！');
@@ -1882,8 +1907,8 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
       card.style.setProperty('--sample-filter', (prefs.sceneBlur ? 'blur('+Math.min(8,prefs.sceneBlur*.6)+'px) ' : '') +
         (prefs.mode === 'dark' ? 'brightness(.46) saturate(.82)' : 'brightness(1)'));
       card.style.setProperty('--sample-shape',roundedWash);
-      card.style.fontSize = (15*prefs.fontSize/100)+'px';
-      card.style.lineHeight = prefs.lineHeight/100;
+      card.style.fontSize = prefs.typesettingOn ? (15*prefs.fontSize/100)+'px' : '';
+      card.style.lineHeight = prefs.typesettingOn ? prefs.lineHeight/100 : '';
       shadow.getElementById('moon-preview-note').textContent = !source ? '文字预览' :
         scene ? '当前壁纸 · 聊天区预览' : '壁纸预览 · 取色不可用时沿用主题色';
       shadow.getElementById('moon-nested-preview').style.color = getEffectiveColor('italicColor') || getThemeHex('italicColor');
@@ -1907,7 +1932,7 @@ html.moon-wallpaper-sync-on.moon-body-color-on :is(#options,#optionsPopout,#exte
 
     if (bodyDemo) {
       bodyDemo.style.color = bodyCol;
-      bodyDemo.style.webkitTextStroke = `${(prefs.inkWeight / 100).toFixed(2)}px currentColor`;
+      bodyDemo.style.webkitTextStroke = prefs.typesettingOn ? `${(prefs.inkWeight / 100).toFixed(2)}px currentColor` : '';
     }
     if (italicDemo) italicDemo.style.color = italicCol;
     if (boldDemo) {
