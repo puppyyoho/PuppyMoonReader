@@ -299,6 +299,39 @@ async function checkPhone(page,popup,list,row,title) {
       assert.equal(await list.getAttribute('data-pmw'),style);
       assert.equal(await list.locator('.inline-drawer-header:visible').count(),0);
       assert.equal(await list.locator('.pmw-line:visible').count(),3);
+      const alignment=await list.evaluate(el=>{
+        const issues=[];
+        const previous=new Map();
+        const selectors=['[data-field=comment]','[data-state]','[role=switch]','.pmw-more','.drag-handle','.world_entry_select_label',
+          '[data-field=order] small','[data-field=order] span','[data-field=probability] span'];
+        for (const head of el.querySelectorAll('.pmw-header')) {
+          const top=head.getBoundingClientRect().top;
+          const title=head.querySelector('[data-field=comment]');
+          const range=document.createRange();
+          range.selectNodeContents(title);
+          const first=range.getClientRects()[0];
+          const center=first.top+first.height/2;
+          for (const [i,key] of selectors.entries()) {
+            const r=head.querySelector(key)?.getBoundingClientRect();
+            if (!r?.width) continue;
+            const metrics=[r.left,r.right];
+            if (i<6) metrics.push(r.top-top);
+            if (i>0 && i<6 && Math.abs(r.top+r.height/2-center)>2)
+              issues.push(['vertical',key,r.top+r.height/2-center]);
+            if (previous.has(key) && metrics.some((n,j)=>Math.abs(previous.get(key)[j]-n)>1))
+              issues.push(['column',key,metrics,previous.get(key)]);
+            previous.set(key,metrics);
+          }
+          if (el.dataset.pmw==='orbit') {
+            const line=head.querySelector('.pmw-line');
+            const star=getComputedStyle(line,'::before');
+            const y=line.getBoundingClientRect().top+parseFloat(star.top);
+            if (Math.abs(center-y)>2) issues.push(['star',center-y]);
+          }
+        }
+        return issues;
+      });
+      assert.deepEqual(alignment,[],style+' '+width+' '+JSON.stringify(alignment));
       const check = async open => {
         const result=await popup.evaluate((el,open)=>{
           const list=el.querySelector('#world_popup_entries_list');
